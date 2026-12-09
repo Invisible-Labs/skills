@@ -1,0 +1,13 @@
+{
+  "name": "invisible-labs-skills",
+  "description": "Agent skills for building with Invisible private SOL transfers",
+  "owner": { "name": "Invisible Labs" },
+  "plugins": [
+    {
+      "name": "invisible-private-transfers",
+      "source": "./",
+      "description": "Build private SOL transfers with @invisible-labs/sdk/transfer",
+      "skills": ["./invisible-private-transfers"]
+    }
+  ]
+}
