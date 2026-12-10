@@ -36,9 +36,12 @@ Pick one:
   reach storage, with a 32-byte key from a Wrangler secret (`wrangler secret put`), never stored.
 - Use Durable Object storage, not Workers KV: KV is eventually consistent and the SDK must read its
   own writes.
-- Reference implementation: `telegram-bot/cloudflare-worker/src/doStorage.ts` in
-  https://github.com/Invisible-Labs/invisible-examples (AES-256-GCM, `(namespace, key)` as
-  associated data, a key-check entry so a wrong key throws instead of reading records as missing).
+- Reference implementation for the adapter only:
+  https://github.com/Invisible-Labs/invisible-examples/blob/main/telegram-bot/cloudflare-worker/src/doStorage.ts
+  (AES-256-GCM, `(namespace, key)` as associated data, a key-check entry so a wrong key throws
+  instead of reading records as missing). Copy `doStorage.ts` and the Durable Object pattern, not
+  the rest of that Worker: its `src/frostWasm.ts` and `scripts/extract-frost-wasm.mjs` predate
+  the `workerd` condition and are the shim this page says to remove.
 - Without storage, everything is lost when the isolate stops: resume with
   `waitForTransfer(client, transferId, { statusSecret })`, refund with the `recoveryCode`
   (`references/errors-and-recovery.md`).

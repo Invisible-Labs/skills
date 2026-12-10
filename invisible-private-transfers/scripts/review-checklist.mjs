@@ -26,15 +26,25 @@ const LINE_RULES = [
 const BROWSER_FILE = /from\s*["']react(?:-dom)?["']|\bwindow\.|\bdocument\.|import\.meta\.env/;
 const NODE_SERVER_FILE = /from\s*["'](?:node:http|express|fastify|grammy|telegraf|hono)["']/;
 const TRANSFER_IMPORT = /from\s*["']@invisible-labs\/sdk\/transfer["']/;
+const LP_IMPORT = /from\s*["']@invisible-labs\/sdk\/lp["']/;
+const WORKER_FILE = /from\s*["']cloudflare:workers["']/;
+const WRANGLER_CONFIGS = new Set(["wrangler.toml", "wrangler.json", "wrangler.jsonc"]);
+const WASM_SHIM = /\bWebAssembly\.instantiate\s*=(?!=)/;
 
 const root = resolve(process.argv[2] ?? process.cwd());
 const findings = [];
 /** Project-wide facts: a rule may be satisfied in another file than the one that triggers it. */
 const project = { server: null, creates: null, storage: false, recoveryCode: false };
+/** Cloudflare Worker project roots (directories holding a Wrangler config). */
+const workerRoots = [];
+const inWorkerProject = (file) => workerRoots.some((dir) => file.startsWith(dir + "/"));
+const workerFiles = [];
 const add = (level, id, file, line, message) => findings.push({ level, id, file: relative(root, file), line, message });
 
 function walk(dir) {
-  for (const name of readdirSync(dir)) {
+  const names = readdirSync(dir);
+  if (names.some((name) => WRANGLER_CONFIGS.has(name))) workerRoots.push(dir);
+  for (const name of names) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
       if (!SKIPPED_DIRS.has(name)) walk(path);
@@ -54,14 +64,21 @@ function scan(file) {
   if (browser && /@invisible-labs\/sdk\/node/.test(text)) add("FAIL", "node-in-browser", file, 1, "@invisible-labs/sdk/node imported in browser code");
   if (browser && /\buserIdSecret\b/.test(text)) add("FAIL", "secret-in-browser", file, 1, "userIdSecret is server-only");
   if (NODE_SERVER_FILE.test(text)) project.server = project.server ?? file;
+  if (WORKER_FILE.test(text) || inWorkerProject(file)) workerFiles.push({ file, text });
   if (TRANSFER_IMPORT.test(text) && /\bcreateTransfer\s*\(/.test(text)) project.creates = project.creates ?? file;
   if (/\bstorage\s*:/.test(text)) project.storage = true;
   if (/\.recoveryCode\b|\brecoveryCode\s*[,}:]/.test(text)) project.recoveryCode = true;
 }
 
 walk(root);
+for (const { file, text } of workerFiles) {
+  project.server = project.server ?? file;
+  if (LP_IMPORT.test(text)) add("FAIL", "lp-in-worker", file, 1, "@invisible-labs/sdk/lp in a Cloudflare Worker: only /transfer is supported there");
+  const shimLine = text.split("\n").findIndex((line) => WASM_SHIM.test(line));
+  if (shimLine >= 0) add("WARN", "wasm-shim-in-worker", file, shimLine + 1, "WebAssembly.instantiate patched in a Worker: remove it when the installed SDK has the workerd condition (check-env.mjs reports it)");
+}
 if (project.server && project.creates && !project.storage) {
-  add("WARN", "server-without-storage", project.server, 1, "long-lived Node server without storage: records are lost on restart (fileStorage on Node, a Durable Object StorageAdapter on Cloudflare Workers)");
+  add("WARN", "server-without-storage", project.server, 1, "long-lived server without storage: records are lost on restart; use fileStorage (Node) or a Durable Object StorageAdapter (Workers), or keep statusSecret and recoveryCode yourself");
 }
 if (project.creates && !project.recoveryCode) {
   add("WARN", "recovery-code-unused", project.creates, 1, "createTransfer without showing or keeping recoveryCode");

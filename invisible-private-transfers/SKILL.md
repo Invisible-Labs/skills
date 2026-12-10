@@ -54,7 +54,7 @@ on-chain link to the sender. The SDK never signs or sends the deposit.
 
 | Host                                  | `connect` options                                                            | Read                              |
 | ------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------- |
-| Node server, bot, worker (long-lived) | `storage: fileStorage(dir, { encryptionKey })` from `@invisible-labs/sdk/node` | references/node-and-telegram.md   |
+| Node server, bot, Node worker process (long-lived) | `storage: fileStorage(dir, { encryptionKey })` from `@invisible-labs/sdk/node` | references/node-and-telegram.md   |
 | Browser page or Chrome extension      | `clientPersistence: true` (localStorage / chrome.storage.local)              | references/web-and-extension.md   |
 | Cloudflare Worker (Wrangler)          | `storage:` your Durable Object `StorageAdapter`, or none: keep `statusSecret` | references/cloudflare-workers.md  |
 | One-shot script, CLI, test            | none (memory only); keep `statusSecret` / `recoveryCode` yourself if needed  | this file                         |
