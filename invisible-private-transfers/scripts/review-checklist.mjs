@@ -61,7 +61,7 @@ function scan(file) {
 
 walk(root);
 if (project.server && project.creates && !project.storage) {
-  add("WARN", "server-without-storage", project.server, 1, "long-lived Node server without storage: records are lost on restart (use fileStorage)");
+  add("WARN", "server-without-storage", project.server, 1, "long-lived Node server without storage: records are lost on restart (fileStorage on Node, a Durable Object StorageAdapter on Cloudflare Workers)");
 }
 if (project.creates && !project.recoveryCode) {
   add("WARN", "recovery-code-unused", project.creates, 1, "createTransfer without showing or keeping recoveryCode");

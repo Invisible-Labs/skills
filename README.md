@@ -5,7 +5,7 @@ Agent skills that teach coding assistants to build with
 
 | Skill                                                          | What it does                                                                                                            |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [`invisible-private-transfers`](invisible-private-transfers/SKILL.md) | Integrates `@invisible-labs/sdk/transfer` (connect, create, wait, refund) in a Node backend, Telegram bot, web app or extension, with the safety rules for real funds. |
+| [`invisible-private-transfers`](invisible-private-transfers/SKILL.md) | Integrates `@invisible-labs/sdk/transfer` (connect, create, wait, refund) in a Node backend, Telegram bot, Cloudflare Worker, web app or extension, with the safety rules for real funds. |
 
 Skills follow the open [Agent Skills](https://agentskills.io/specification) format: a folder with a
 `SKILL.md`, plus `references/` and `scripts/` read on demand.
@@ -64,10 +64,11 @@ the installed `node_modules/@invisible-labs/sdk/dist/*.d.ts` is right.
 ```text
 invisible-private-transfers/
   SKILL.md                 rules, decision tree by host, three-call skeleton, gotchas
-  references/              api, node-and-telegram, web-and-extension, errors-and-recovery
-  scripts/check-env.mjs    checks Node, SDK version and network of the installed build (offline)
+  references/              api, node-and-telegram, web-and-extension, cloudflare-workers,
+                           errors-and-recovery
+  scripts/check-env.mjs    checks Node, SDK version, Workers support and network of the installed build (offline)
   scripts/review-checklist.mjs  heuristic scan of a project for the skill's rules
-  facts.json               SDK values the skill relies on, generated from the SDK
+  facts.json               SDK values the skill relies on, read from the SDK and updated by hand
 ```
 
 ## Links

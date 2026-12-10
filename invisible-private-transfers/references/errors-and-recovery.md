@@ -32,6 +32,8 @@ Classes from the root `@invisible-labs/sdk`: `AttestationError`, `TransportError
 | any               | `StorageError`                                                      | Storage failed; with `fileStorage`, check the key and disk |
 | `waitForTransfer` | `AttestationError`, `CommandError`, `TransportError`                | Watch stopped, transfer continues: call it again later     |
 | `waitForTransfer` | `StorageError` `STORAGE_KEY_MISSING`                                | Unknown transfer and no `statusSecret` passed              |
+| `refundTransfer`  | `PolicyValidationError` `INVALID_WITHDRAWAL_PLAN`                   | Malformed Recovery Code, or not the stored one; nothing sent |
+| `refundTransfer`  | `StorageError` `STORAGE_KEY_MISSING`                                | Unknown `transferId` and no code: pass its `recoveryCode`  |
 | `refundTransfer`  | `CommandError` `REJECTED_STATE` with `coordinatorCode`              | Coordinator refused (not funded, paid, or payout locked)   |
 | `refundTransfer`  | `CommandError` `REJECTED_STATE` without `coordinatorCode`           | Outcome already known locally: read it with `waitForTransfer` |
 | `refundTransfer`  | `TransportError`, or `REJECTED_STALE_JOB` without `coordinatorCode` | The refund may have been accepted: keep waiting or retry   |

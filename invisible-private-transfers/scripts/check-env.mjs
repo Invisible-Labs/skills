@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 const PACKAGE_NAME = "@invisible-labs/sdk";
 const TRANSFER_EXPORT = "./transfer";
 const NODE_EXPORT = "./node";
+const WORKERD_CONDITION = "workerd";
 const NETWORKS = ["mainnet", "devnet"];
 const NPM_TAG = { mainnet: "latest", devnet: "devnet" };
 const BUILD_MISMATCH = /This SDK build targets (\w+)/;
@@ -64,6 +65,12 @@ report(Boolean(transferEntry), "transfer export", transferEntry
 report(Boolean(exportsMap[NODE_EXPORT]), "node export", exportsMap[NODE_EXPORT]
   ? `${PACKAGE_NAME}/node available (fileStorage)`
   : "missing: no fileStorage in this release");
+
+const hasWorkerd = typeof transferEntry === "object" && transferEntry !== null && WORKERD_CONDITION in transferEntry;
+// Informational: only Cloudflare Workers projects need it, so it never fails the run.
+console.log(`note cloudflare workers: ${hasWorkerd
+  ? `"${WORKERD_CONDITION}" export condition present (deploy with Wrangler, no WASM workaround)`
+  : `no "${WORKERD_CONDITION}" export condition: no built-in Cloudflare Workers support in this release`}`);
 
 if (transferEntry) {
   const file = join(packageDir, typeof transferEntry === "string" ? transferEntry : transferEntry.import);

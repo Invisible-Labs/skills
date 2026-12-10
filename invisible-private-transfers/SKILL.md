@@ -1,8 +1,8 @@
 ---
 name: invisible-private-transfers
-description: Builds private SOL transfers on Solana with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, or adds Invisible to a Telegram bot, Node backend, React or browser web app, or Chrome extension, or asks about the deposit address, exact amount, deposit deadline, Recovery Code, refunds, fileStorage, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
+description: Builds private SOL transfers on Solana with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, or adds Invisible to a Telegram bot, Node backend, Cloudflare Worker, React or browser web app, or Chrome extension, or asks about the deposit address, exact amount, deposit deadline, Recovery Code, refunds, fileStorage, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
 license: MIT
-compatibility: Node.js 22.23.4+, 24.22.1+ or 26.12.1+, or a browser with Web Crypto and WebSocket. Needs an @invisible-labs/sdk release that exports /transfer.
+compatibility: Node.js 22.23.4+, 24.22.1+ or 26.12.1+, Cloudflare Workers (/transfer only), or a browser with Web Crypto and WebSocket. Needs an @invisible-labs/sdk release that exports /transfer.
 metadata:
   sdk-package: "@invisible-labs/sdk"
   facts: facts.json
@@ -56,8 +56,9 @@ on-chain link to the sender. The SDK never signs or sends the deposit.
 | ------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------- |
 | Node server, bot, worker (long-lived) | `storage: fileStorage(dir, { encryptionKey })` from `@invisible-labs/sdk/node` | references/node-and-telegram.md   |
 | Browser page or Chrome extension      | `clientPersistence: true` (localStorage / chrome.storage.local)              | references/web-and-extension.md   |
+| Cloudflare Worker (Wrangler)          | `storage:` your Durable Object `StorageAdapter`, or none: keep `statusSecret` | references/cloudflare-workers.md  |
 | One-shot script, CLI, test            | none (memory only); keep `statusSecret` / `recoveryCode` yourself if needed  | this file                         |
-| Edge runtime, React Native, other     | not a documented host: stop and ask the developer                            | -                                 |
+| Other edge runtime, React Native      | not a documented host: stop and ask the developer                            | -                                 |
 
 - `fileStorage` is imported from `@invisible-labs/sdk/node`, never from `/transfer`.
 - The 32-byte `encryptionKey` comes from a secret manager or env var, never from the storage folder
@@ -135,6 +136,8 @@ try {
   start, ownership, shutdown.
 - `references/web-and-extension.md`: React or plain page, Chrome extension, wallet deposit, QR,
   Recovery Code UI, CSP.
+- `references/cloudflare-workers.md`: install and deploy with Wrangler (no WASM workaround), Durable
+  Object storage, long-running work. `/transfer` only, no LP.
 - `references/errors-and-recovery.md`: error table, refunds (3 forms), restart without persistence,
   capacity backoff.
 - `scripts/check-env.mjs`: environment check. `scripts/review-checklist.mjs`: heuristic scan for
