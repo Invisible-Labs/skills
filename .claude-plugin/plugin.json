@@ -1,0 +1,7 @@
+{
+  "name": "invisible-private-transfers",
+  "description": "Build private SOL transfers with @invisible-labs/sdk/transfer",
+  "skills": [
+    "./invisible-private-transfers"
+  ]
+}

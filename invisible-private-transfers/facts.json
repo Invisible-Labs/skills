@@ -1,0 +1,176 @@
+{
+  "$comment": "Snapshot of the SDK values the skill relies on, read from the SDK source and build. No generator lives in this repository: update it by hand with each SDK release. If the installed SDK types disagree, they win.",
+  "sdk": {
+    "package": "@invisible-labs/sdk",
+    "release": "first @invisible-labs/sdk release that exports ./transfer (check the SDK changelog)",
+    "engines": {
+      "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
+    },
+    "entrypoints": [
+      ".",
+      "./events",
+      "./lp",
+      "./node",
+      "./presets",
+      "./stats",
+      "./storage",
+      "./transfer",
+      "./user"
+    ],
+    "exportConditions": [
+      "types",
+      "workerd",
+      "import"
+    ],
+    "npmTagByNetwork": {
+      "devnet": "devnet",
+      "mainnet": "latest"
+    },
+    "networkMismatchExample": "This SDK build targets devnet. Install @invisible-labs/sdk@latest to use mainnet."
+  },
+  "exports": {
+    "@invisible-labs/sdk/transfer": {
+      "functions": [
+        "close",
+        "connect",
+        "createTransfer",
+        "depositWindowRemainingMs",
+        "listTransfers",
+        "refundTransfer",
+        "removeTransfer",
+        "waitForTransfer"
+      ],
+      "constants": {
+        "DEFAULT_IDLE_CLOSE_MS": 60000,
+        "DEFAULT_PERIODIC_CHECK_MS": 300000,
+        "MAX_ENTRY_AMOUNT_LAMPORTS": 100000000000,
+        "MAX_TRANSFERS_PER_SOCKET": 64,
+        "MIN_ENTRY_AMOUNT_LAMPORTS": 1500000000
+      },
+      "types": [
+        "ConnectOptions",
+        "ConnectionStatus",
+        "CreateTransferInput",
+        "ListTransfersOptions",
+        "Network",
+        "Payout",
+        "PayoutWindow",
+        "RefundAccepted",
+        "RefundByRecoveryCode",
+        "RefundOptions",
+        "Transfer",
+        "TransferClient",
+        "TransferOutcome",
+        "TransferPhase",
+        "TransferRecord",
+        "TransferResult",
+        "TransferUpdate",
+        "WaitOptions"
+      ]
+    },
+    "@invisible-labs/sdk/node": {
+      "functions": [
+        "fileStorage"
+      ],
+      "constants": {
+        "FILE_STORAGE_KEY_BYTES": 32
+      }
+    },
+    "@invisible-labs/sdk": {
+      "errorsAndHelpers": [
+        "InvisibleError",
+        "AttestationError",
+        "TransportError",
+        "CommandError",
+        "PolicyValidationError",
+        "StorageError",
+        "isInvisibleError",
+        "normalizeError"
+      ]
+    }
+  },
+  "rules": {
+    "minAmountLamports": 1500000000,
+    "maxAmountLamports": 100000000000,
+    "payoutWindows": [
+      "instant",
+      "1h",
+      "24h",
+      "7d"
+    ],
+    "depositSafetyMarginMs": 300000,
+    "idleCloseMs": 60000,
+    "fileStorageKeyBytes": 32
+  },
+  "coordinator": {
+    "depositWindowMs": 900000,
+    "maxPendingAdmissions": 18,
+    "maxTransfersPerSocket": 64
+  },
+  "errorCodes": {
+    "AttestationError": [
+      "CERT_CHAIN_INVALID",
+      "TCB_REJECTED",
+      "FRESHNESS_NONCE_MISMATCH",
+      "NOISE_BINDING_MISMATCH",
+      "DEBUG_BIT_SET",
+      "MRTD_MISMATCH",
+      "RUNTIME_MEASUREMENTS_MISMATCH",
+      "RUNTIME_PROFILE_MISMATCH",
+      "AZURE_MAA_ISSUER_MISMATCH",
+      "AZURE_MAA_JWKS_INVALID",
+      "AZURE_MAA_POLICY_HASH_MISMATCH",
+      "AZURE_MAA_NOT_COMPLIANT",
+      "AZURE_MAA_DCAP_MISMATCH",
+      "AZURE_HCL_KEYS_MISMATCH",
+      "AZURE_AK_PUB_INVALID",
+      "AZURE_TPM_AK_QUOTE_INVALID",
+      "AZURE_TPM_QUALIFYING_DATA_MISMATCH",
+      "NOT_ATTESTED"
+    ],
+    "CommandError": [
+      "REJECTED_GUARD",
+      "REJECTED_STATE",
+      "REJECTED_EXPIRED",
+      "REJECTED_STALE_JOB",
+      "REJECTED_RESOURCE_CAP",
+      "RETRYABLE_BUSY"
+    ],
+    "coordinatorCode": [
+      "ERR_INVALID_PAYLOAD",
+      "ERR_UNEXPECTED_TYPE",
+      "ERR_UNKNOWN_SWAP",
+      "ERR_POLICY_VIOLATION",
+      "ERR_INVALID_RECOVERY_CODE",
+      "ERR_SWAP_NOT_REFUNDABLE",
+      "ERR_DKG_FAILURE",
+      "ERR_INTERNAL",
+      "ERR_PRESEAL_ADMISSION_BUSY",
+      "ERR_INITIALIZATION_BUSY",
+      "ERR_ADMISSION_CAPACITY_FULL",
+      "ERR_INVALID_DEPOSIT",
+      "ERR_SETTLEMENT_FAILED"
+    ],
+    "PolicyValidationError": [
+      "INVALID_PAYOUT_PLAN",
+      "INVALID_WITHDRAWAL_PLAN",
+      "INVALID_POSITION_AUTH",
+      "INVALID_REDEMPTION_PLAN",
+      "INVALID_DESTINATION_ADDRESS",
+      "INVALID_AMOUNT"
+    ],
+    "StorageError": [
+      "STORAGE_NOT_AVAILABLE",
+      "STORAGE_INVALID_ADAPTER",
+      "STORAGE_QUOTA_EXCEEDED",
+      "STORAGE_KEY_MISSING",
+      "STORAGE_DECRYPT_FAILED"
+    ],
+    "TransportError": [
+      "WS_HANDSHAKE_FAILED",
+      "NOISE_HANDSHAKE_FAILED",
+      "NOISE_FRAME_TOO_LARGE",
+      "CONNECTION_LOST"
+    ]
+  }
+}
