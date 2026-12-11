@@ -2,6 +2,9 @@
 
 Read when the transfer runs on Cloudflare Workers (Wrangler, Durable Objects).
 
+Complete example: [`telegram-bot/cloudflare-worker/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/telegram-bot/cloudflare-worker)
+(Telegram bot on Workers with Durable Object storage; see the shim caveat below).
+
 ## Install and deploy
 
 ```sh

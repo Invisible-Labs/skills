@@ -2,6 +2,10 @@
 
 Read when the transfer runs in a long-lived Node process: HTTP API, Express, worker, grammY bot.
 
+Complete examples (read them, do not copy them wholesale): [`backend/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/backend) (HTTP API,
+ownership per API key, webhook) and [`telegram-bot/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/telegram-bot) (grammY, Recovery Code
+message, resume on start).
+
 ## Setup
 
 ```ts

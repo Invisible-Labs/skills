@@ -40,6 +40,8 @@ Classes from the root `@invisible-labs/sdk`: `AttestationError`, `TransportError
 | `removeTransfer`  | `CommandError` `REJECTED_STATE`                                     | Still active: wait for the outcome                          |
 
 A wrong deposit amount raises no error: it is not credited, and the transfer ends `expired`.
+The SDK has no way to recover such a deposit: never promise the user a refund for it (wording in
+[user-copy.md](user-copy.md)).
 
 Capacity backoff: start around 30 s, double up to a few minutes, cap the attempts, and tell the user
 the service is busy. A slot frees when a transfer ends, at the latest about 15 minutes after it was

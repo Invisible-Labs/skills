@@ -2,6 +2,9 @@
 
 Read when the transfer runs in a web page (React, Vite, Next.js client component) or an extension.
 
+Complete example: [`web-app/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/web-app) (React, Wallet Standard deposit, Solana Pay QR,
+Recovery Code panel, resume after reload).
+
 ## Client
 
 ```ts

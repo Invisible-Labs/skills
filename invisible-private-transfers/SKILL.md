@@ -43,6 +43,22 @@ on-chain link to the sender. The SDK never signs or sends the deposit.
 10. **The installed types win.** If this skill and
     `node_modules/@invisible-labs/sdk/dist/transfer.d.ts` disagree, follow the `.d.ts` and tell the
     developer. Values below are checked in `facts.json`.
+11. **Privacy claims and user text stay honest and plain.** The deposit is public; the payout has
+    no direct on-chain link to it, a heuristic, not a guarantee. Never write "anonymous" or
+    "untraceable". Read `references/privacy.md` before a privacy claim, a `payoutWindow` choice or a
+    logging decision, and use the sentences of `references/user-copy.md` (or equally plain ones) for
+    every message the end user sees.
+
+## Examples to start from
+
+Read the matching example before writing code; link it, do not paste it wholesale.
+
+| Host                       | Example                                                                                   |
+| -------------------------- | ----------------------------------------------------------------------------------------- |
+| Node HTTP backend          | [`backend/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/backend)                                    |
+| Telegram bot (Node)        | [`telegram-bot/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/telegram-bot)                          |
+| Telegram bot (Workers)     | [`telegram-bot/cloudflare-worker/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/telegram-bot/cloudflare-worker) |
+| Browser web app            | [`web-app/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/web-app)                                    |
 
 ## Before writing code
 
@@ -140,6 +156,11 @@ try {
   Object storage, long-running work. `/transfer` only, no LP.
 - `references/errors-and-recovery.md`: error table, refunds (3 forms), restart without persistence,
   capacity backoff.
+- `references/privacy.md`: what is public, what has no direct link, what the TEE covers, Beta limits,
+  integration and logging choices that keep transfers private.
+- `references/user-copy.md`: ready-to-use end-user text for every step, outcome and error.
 - `scripts/check-env.mjs`: environment check. `scripts/review-checklist.mjs`: heuristic scan for
   the rules above (a review aid, not a guarantee).
-- Public docs: https://docs.invisible.exchange/docs/sdk/quickstart
+- Public docs: https://docs.invisible.exchange/docs/sdk/quickstart. Index for agents:
+  https://docs.invisible.exchange/llms.txt (full text: `/llms-full.txt`). When in doubt, read the
+  current docs: they follow the deployed release, this skill is a snapshot.

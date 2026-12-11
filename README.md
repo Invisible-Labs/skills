@@ -65,7 +65,8 @@ the installed `node_modules/@invisible-labs/sdk/dist/*.d.ts` is right.
 invisible-private-transfers/
   SKILL.md                 rules, decision tree by host, three-call skeleton, gotchas
   references/              api, node-and-telegram, web-and-extension, cloudflare-workers,
-                           errors-and-recovery
+                           errors-and-recovery, privacy (what is public and what is not),
+                           user-copy (plain text for end users)
   scripts/check-env.mjs    checks Node, SDK version, Workers support and network of the installed build (offline)
   scripts/review-checklist.mjs  heuristic scan of a project for the skill's rules
   facts.json               SDK values the skill relies on, read from the SDK and updated by hand
@@ -74,6 +75,7 @@ invisible-private-transfers/
 ## Links
 
 - SDK docs: https://docs.invisible.exchange/docs/sdk/quickstart
+- Docs index for agents: https://docs.invisible.exchange/llms.txt
 - Examples: https://github.com/Invisible-Labs/invisible-examples
 
 ## License
