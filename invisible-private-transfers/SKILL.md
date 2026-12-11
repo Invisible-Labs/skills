@@ -1,6 +1,6 @@
 ---
 name: invisible-private-transfers
-description: Builds private SOL transfers on Solana with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, or adds Invisible to a Telegram bot, Node backend, Cloudflare Worker, React or browser web app, or Chrome extension, or asks about the deposit address, exact amount, deposit deadline, Recovery Code, refunds, fileStorage, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
+description: Builds private SOL transfers on Solana with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, or adds Invisible to a Telegram bot, Node backend, serverless function (Vercel, Next.js, AWS Lambda), Cloudflare Worker, React or browser web app, or Chrome extension, or asks about the deposit address, exact amount, deposit deadline, Recovery Code, refunds, fileStorage, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
 license: MIT
 compatibility: Node.js 22.23.4+, 24.22.1+ or 26.12.1+, Cloudflare Workers (/transfer only), or a browser with Web Crypto and WebSocket. Needs an @invisible-labs/sdk release that exports /transfer.
 metadata:
@@ -74,7 +74,8 @@ Read the matching example before writing code; link it, do not paste it wholesal
 | Browser page or Chrome extension      | `clientPersistence: true` (localStorage / chrome.storage.local)              | references/web-and-extension.md   |
 | Cloudflare Worker (Wrangler)          | `storage:` your Durable Object `StorageAdapter`, or none: keep `statusSecret` | references/cloudflare-workers.md  |
 | One-shot script, CLI, test            | none (memory only); keep `statusSecret` / `recoveryCode` yourself if needed  | this file                         |
-| Other edge runtime, React Native      | not a documented host: stop and ask the developer                            | -                                 |
+| Serverless functions (Vercel, Next.js route handlers, AWS Lambda) | none: your database keeps `transferId`, `statusSecret`, `recoveryCode` (encrypted) | references/serverless.md |
+| Other runtime (other edge runtimes, React Native) | not a documented host: stop and ask the developer                | -                                 |
 
 - `fileStorage` is imported from `@invisible-labs/sdk/node`, never from `/transfer`.
 - The 32-byte `encryptionKey` comes from a secret manager or env var, never from the storage folder
@@ -154,6 +155,8 @@ try {
   Recovery Code UI, CSP.
 - `references/cloudflare-workers.md`: install and deploy with Wrangler (no WASM workaround), Durable
   Object storage, long-running work. `/transfer` only, no LP.
+- `references/serverless.md`: Vercel, Next.js route handlers, AWS Lambda: one session per call,
+  `close` in `finally`, status with `AbortSignal.timeout`, refund with the stored code.
 - `references/errors-and-recovery.md`: error table, refunds (3 forms), restart without persistence,
   capacity backoff.
 - `references/privacy.md`: what is public, what has no direct link, what the TEE covers, Beta limits,

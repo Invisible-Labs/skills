@@ -5,7 +5,7 @@ Agent skills that teach coding assistants to build with
 
 | Skill                                                          | What it does                                                                                                            |
 | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| [`invisible-private-transfers`](invisible-private-transfers/SKILL.md) | Integrates `@invisible-labs/sdk/transfer` (connect, create, wait, refund) in a Node backend, Telegram bot, Cloudflare Worker, web app or extension, with the safety rules for real funds. |
+| [`invisible-private-transfers`](invisible-private-transfers/SKILL.md) | Integrates `@invisible-labs/sdk/transfer` (connect, create, wait, refund) in a Node backend, Telegram bot, serverless function, Cloudflare Worker, web app or extension, with the safety rules for real funds. |
 
 Skills follow the open [Agent Skills](https://agentskills.io/specification) format: a folder with a
 `SKILL.md`, plus `references/` and `scripts/` read on demand.
