@@ -7,7 +7,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { extname, join, relative, resolve } from "node:path";
 
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".mts", ".cts"]);
-const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", ".git", ".next", "out", "coverage", ".agents", ".claude"]);
+const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", ".git", ".next", "out", "coverage", ".agents", ".claude", ".wrangler", ".vercel"]);
+/** Bundled or minified output: it contains the SDK's own option names and would flag itself. */
+const BUNDLED_FILE = /(?:\.min\.[cm]?js|(?:^|[./-])bundle[^/]*\.[cm]?js)$/;
+const MAX_SOURCE_LINE = 2000;
 const SECRET_NAMES = "recoveryCode|statusSecret|userIdSecret|encryptionKey|STORAGE_KEY";
 const LOG_CALL = String.raw`(?:console\.(?:log|info|warn|error|debug|trace)|logger\.\w+|\blog\.\w+)\s*\(`;
 
@@ -15,12 +18,14 @@ const LOG_CALL = String.raw`(?:console\.(?:log|info|warn|error|debug|trace)|logg
 const LINE_RULES = [
   ["FAIL", "secret-logged", new RegExp(`${LOG_CALL}[^\\n]*\\b(?:${SECRET_NAMES})\\b`), "a secret appears in a log call"],
   ["WARN", "object-logged", new RegExp(`${LOG_CALL}[^\\n]*\\b(?:transfer|created|result)\\b\\s*\\)`), "a whole transfer object may be logged (it holds recoveryCode and statusSecret)"],
-  ["WARN", "float-lamports", /\*\s*1e9\b|\*\s*1_?000_?000_?000\b|parseFloat\([^)]*\)\s*\*|Math\.round\([^)]*\*\s*(?:1e9|LAMPORTS_PER_SOL)/, "SOL to lamports with floating point: parse the text with BigInt"],
+  ["WARN", "float-lamports", /\*\s*1e9\b|\b1e9\s*\*|\*\s*1_?000_?000_?000\b|parseFloat\([^)]*\)\s*\*|\*\s*parseFloat\(|Number\([^()]*\)\s*\*\s*(?:1e9|LAMPORTS_PER_SOL)|LAMPORTS_PER_SOL\s*\*\s*(?:parseFloat|Number)\(|Math\.round\([^)]*\*\s*(?:1e9|LAMPORTS_PER_SOL)/, "SOL to lamports with floating point: parse the text with BigInt"],
   ["FAIL", "filestorage-wrong-entry", /import\s*\{[^}]*\bfileStorage\b[^}]*\}\s*from\s*["']@invisible-labs\/sdk\/transfer["']/, "fileStorage comes from @invisible-labs/sdk/node"],
   ["FAIL", "errors-wrong-entry", /import\s*\{[^}]*\b(?:CommandError|StorageError|TransportError|AttestationError|PolicyValidationError|normalizeError)\b[^}]*\}\s*from\s*["']@invisible-labs\/sdk\/transfer["']/, "error classes and normalizeError come from the root @invisible-labs/sdk"],
   ["WARN", "hardcoded-window", /\b15\s*\*\s*60\s*\*\s*1_?000\b|\b900_?000\b|\b10\s*\*\s*60\s*\*\s*1_?000\b/, "a hardcoded 15 or 10 minute duration: read depositExpiresAtMs and use depositWindowRemainingMs"],
   ["FAIL", "solana-pay-marker", /solana:[^"'`\s]*[?&](?:reference|memo)=/, "Solana Pay reference or memo puts a public marker on the deposit"],
   ["WARN", "connect-without-network", /\bconnect\(\s*\{(?![^}]*\bnetwork\b)[^}]*\}/, "connect without an explicit network"],
+  ["FAIL", "network-not-mainnet", /\bnetwork\s*:\s*["'`](?!mainnet["'`])\w+["'`]/, "Invisible runs on Mainnet only: pass network: \"mainnet\""],
+  ["WARN", "normalize-error-shown", /(?:\{\s*normalizeError\(|\b(?:alert|reply|show\w*|set\w*(?:Error|Message|Status)\w*|toast\w*)\(\s*normalizeError\()/, "normalizeError output shown to a user: it carries codes, lamports and user input; map error.code to user-copy.md sentences"],
 ];
 
 const BROWSER_FILE = /from\s*["']react(?:-dom)?["']|\bwindow\.|\bdocument\.|import\.meta\.env/;
@@ -30,6 +35,11 @@ const LP_IMPORT = /from\s*["']@invisible-labs\/sdk\/lp["']/;
 const WORKER_FILE = /from\s*["']cloudflare:workers["']/;
 const WRANGLER_CONFIGS = new Set(["wrangler.toml", "wrangler.json", "wrangler.jsonc"]);
 const WASM_SHIM = /\bWebAssembly\.instantiate\s*=(?!=)/;
+
+const PACKAGE_NAME = "@invisible-labs/sdk";
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const CREATE_CALL = /\bcreateTransfer\s*\(/;
+const USER_ID_FIELD = /\buserId\b/;
 
 const root = resolve(process.argv[2] ?? process.cwd());
 const findings = [];
@@ -48,14 +58,36 @@ function walk(dir) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) {
       if (!SKIPPED_DIRS.has(name)) walk(path);
-    } else if (SOURCE_EXTENSIONS.has(extname(name))) {
+    } else if (name === "package.json") {
+      scanManifest(path);
+    } else if (SOURCE_EXTENSIONS.has(extname(name)) && !BUNDLED_FILE.test(name)) {
       scan(path);
     }
   }
 }
 
+function scanManifest(file) {
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return;
+  }
+  const declared = manifest.dependencies?.[PACKAGE_NAME] ?? manifest.devDependencies?.[PACKAGE_NAME];
+  if (declared !== undefined && !EXACT_VERSION.test(declared)) {
+    add("FAIL", "sdk-not-pinned", file, 1, `${PACKAGE_NAME} "${declared}": pin the exact version of the skill's facts.json and commit the lockfile`);
+  }
+}
+
+// Removes line and block comments, keeping line breaks, so a comment cannot satisfy a rule.
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, " ")).replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1");
+}
+
 function scan(file) {
-  const text = readFileSync(file, "utf8");
+  const raw = readFileSync(file, "utf8");
+  if (raw.split("\n").some((line) => line.length > MAX_SOURCE_LINE)) return; // generated or minified
+  const text = stripComments(raw);
   const lines = text.split("\n");
   lines.forEach((line, index) => {
     for (const [level, id, regex, message] of LINE_RULES) if (regex.test(line)) add(level, id, file, index + 1, message);
@@ -65,7 +97,13 @@ function scan(file) {
   if (browser && /\buserIdSecret\b/.test(text)) add("FAIL", "secret-in-browser", file, 1, "userIdSecret is server-only");
   if (NODE_SERVER_FILE.test(text)) project.server = project.server ?? file;
   if (WORKER_FILE.test(text) || inWorkerProject(file)) workerFiles.push({ file, text });
-  if (TRANSFER_IMPORT.test(text) && /\bcreateTransfer\s*\(/.test(text)) project.creates = project.creates ?? file;
+  if (TRANSFER_IMPORT.test(text) && CREATE_CALL.test(text)) {
+    project.creates = project.creates ?? file;
+    if (!USER_ID_FIELD.test(text)) {
+      const line = lines.findIndex((l) => CREATE_CALL.test(l));
+      add("WARN", "create-without-userid", file, line + 1, "createTransfer without userId: same-user exclusion is silently off (see references/identity.md)");
+    }
+  }
   if (/\bstorage\s*:/.test(text)) project.storage = true;
   if (/\.recoveryCode\b|\brecoveryCode\s*[,}:]/.test(text)) project.recoveryCode = true;
 }

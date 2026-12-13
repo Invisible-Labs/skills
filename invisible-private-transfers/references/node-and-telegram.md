@@ -16,11 +16,17 @@ const STORAGE_KEY_BYTES = 32;
 const storageKey = Buffer.from(process.env.STORAGE_KEY ?? "", "base64"); // openssl rand -base64 32
 if (storageKey.length !== STORAGE_KEY_BYTES) throw new Error("STORAGE_KEY must be 32 bytes in base64");
 
+const MIN_USER_ID_SECRET_BYTES = 32;
+const userIdSecret = process.env.USER_ID_SECRET ?? ""; // its own secret, not derived from STORAGE_KEY
+if (Buffer.byteLength(userIdSecret, "utf8") < MIN_USER_ID_SECRET_BYTES || userIdSecret.trim() !== userIdSecret) {
+  throw new Error("USER_ID_SECRET must be at least 32 bytes, without leading or trailing whitespace");
+}
+
 const client = await connect({
-  network: process.env.INVISIBLE_NETWORK === "devnet" ? "devnet" : "mainnet",
+  network: "mainnet",
   storage: fileStorage(process.env.DATA_DIR ?? "./data/transfers", { encryptionKey: storageKey }),
-  appNamespace: "your-app.example", // only if you pass userId; never change it
-  userIdSecret: requiredEnv("USER_ID_SECRET"), // server only, at least 32 bytes, never rotated
+  appNamespace: "your-app.example", // never change it
+  userIdSecret, // server only, never rotated
 });
 if (!client.durableStorage) throw new Error("Transfer records would be lost on restart");
 ```
@@ -33,19 +39,24 @@ if (!client.durableStorage) throw new Error("Transfer records would be lost on r
   disk (Docker: a volume).
 - A demo mode that generates the key into the data folder is fine for a local test only: say so
   in a startup warning, and refuse to start without real secrets otherwise.
-- Never pass `userIdSecret: process.env.X` when `X` may be unset: `connect` throws `TypeError`.
+- Never pass `userIdSecret: process.env.X` when `X` may be unset: `connect` throws `TypeError`. A
+  short secret is only caught at the first `createTransfer` with a `userId`: check it at startup.
 
 ## Resume on start
 
 ```ts
+import { listTransfers } from "@invisible-labs/sdk/transfer";
+
 for (const { transfer } of await listTransfers(client, { active: true })) {
   void watch(transfer.transferId, transfer.metadata.ownerId);
 }
 ```
 
-`watch` loops: `waitForTransfer` can reject (attestation failures, refused status reads) while the
-transfer continues. Log `normalizeError(error)`, wait (for example 30 s), call it again. Never throw
-out of a background watcher.
+`watch` (yours) loops: `waitForTransfer` can reject (attestation failures, refused status reads)
+while the transfer continues. Log `error.code`, wait (for example 30 s), call it again. Stop on
+shutdown (`close` rejects every wait) and on permanent errors (`StorageError`,
+`PolicyValidationError`). Never throw out of a background watcher. Full version, with shutdown:
+`integration-guide.md`.
 
 ## Ownership (multi-user)
 
@@ -55,8 +66,8 @@ out of a background watcher.
 - Answer "not found" for another owner's transfer, never "forbidden" (no existence oracle).
 - Return `recoveryCode` once, in the creation response, so the user can keep it; never in list or
   status routes.
-- Same-user exclusion: pass `userId` = your stable user id (not a wallet, not a chat id that can
-  change) with `appNamespace` and a server `userIdSecret`.
+- Same-user exclusion: pass `userId` = your stable user id on every `createTransfer`, with
+  `appNamespace` and a server `userIdSecret`. Make it required in your API. See `identity.md`.
 
 ## HTTP API mapping
 
@@ -64,6 +75,7 @@ out of a background watcher.
 | ---------------------------------------------- | ---- |
 | `PolicyValidationError`, `TypeError` from input | 400  |
 | `CommandError` `REJECTED_RESOURCE_CAP`          | 503 with `Retry-After` |
+| `CommandError` `RETRYABLE_BUSY`                 | 503 with `Retry-After` |
 | `CommandError` `REJECTED_STATE` on refund       | 409  |
 | `AttestationError`, `TransportError`            | 503  |
 | `StorageError`                                  | 500, alert the operator |
@@ -73,18 +85,21 @@ Validate the amount yourself first (BigInt parsing, `MIN_ENTRY_AMOUNT_LAMPORTS` 
 
 ## Telegram bot (grammY)
 
-- grammY handles updates in sequence: do not `await createTransfer` inside the handler (up to ~30
-  s). Start it in a detached async task, reply when it resolves.
+- `userId = String(ctx.from.id)`. If `ctx.from` is missing (channel posts, anonymous admins), refuse
+  the transfer: never fall back to the chat id, which is shared in groups.
+- grammY handles updates in sequence: do not `await createTransfer` inside the handler (tens of
+  seconds when busy). Start it in a detached async task, reply when it resolves.
 - Telegram delivers updates at least once: a redelivered `/send` creates a second transfer. Keep
   the handler fast so the update is acknowledged; deduplicate by `update_id` if it matters.
 - Put the chat id in `metadata` and filter `listTransfers` by it for `/status` and `/refund`.
 - Message 1: exact SOL amount (from `amountLamports`, no float), `depositAddress`, deadline, "send
   from a wallet you control".
 - Message 2, right after: the Recovery Code alone, shown once. Say what it does (refunds the deposit
-  to the sending wallet if the bot loses its data, until the payout starts), that anyone holding it
+  to the sending wallet if the bot loses its data, until its payout is locked), that anyone holding it
   can cancel the transfer, and that Telegram keeps chat history. Send it by default; never log it.
 - Use HTML parse mode with `<code>` for addresses; never Markdown with raw base58.
-- Shutdown: `process.once("SIGTERM", () => bot.stop().then(() => close(client)))`.
+- Shutdown: set a `shuttingDown` flag your watchers check, then
+  `process.once("SIGTERM", () => bot.stop().then(() => close(client)))`.
 
 ## Scripts and CLIs
 

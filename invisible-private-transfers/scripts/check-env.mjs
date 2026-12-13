@@ -5,15 +5,19 @@
 // `connect` validates the network against the installed build without opening a socket.
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-const PACKAGE_NAME = "@invisible-labs/sdk";
+const FACTS_FILE = join(dirname(fileURLToPath(import.meta.url)), "..", "facts.json");
+const facts = JSON.parse(readFileSync(FACTS_FILE, "utf8"));
+const PACKAGE_NAME = facts.sdk.package;
+const EXPECTED_VERSION = facts.sdk.version;
+const EXPECTED_NETWORK = facts.sdk.network;
+const REQUIRED_EXPORTS = facts.sdk.requiredExports;
 const TRANSFER_EXPORT = "./transfer";
-const NODE_EXPORT = "./node";
 const WORKERD_CONDITION = "workerd";
-const NETWORKS = ["mainnet", "devnet"];
-const NPM_TAG = { mainnet: "latest", devnet: "devnet" };
-const BUILD_MISMATCH = /This SDK build targets (\w+)/;
+const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const INSTALL_FIX = `npm install --save-exact ${PACKAGE_NAME}@${EXPECTED_VERSION}`;
 
 const projectDir = resolve(process.argv[2] ?? process.cwd());
 let failed = false;
@@ -21,6 +25,7 @@ const report = (ok, label, detail) => {
   if (!ok) failed = true;
   console.log(`${ok ? "ok  " : "FAIL"} ${label}: ${detail}`);
 };
+const warn = (label, detail) => console.log(`WARN ${label}: ${detail}`);
 
 /** Satisfies a range like "^22.23.4 || ^24.22.1 || >=22.21". Only ^ and >= are supported. */
 function satisfies(version, range) {
@@ -38,61 +43,79 @@ function satisfies(version, range) {
   });
 }
 
-function findPackageDir(start) {
+function findUp(start, relativePath) {
   for (let dir = start; ; dir = dirname(dir)) {
-    const candidate = join(dir, "node_modules", ...PACKAGE_NAME.split("/"));
-    if (existsSync(join(candidate, "package.json"))) return candidate;
+    const candidate = join(dir, relativePath);
+    if (existsSync(candidate)) return candidate;
     if (dirname(dir) === dir) return null;
   }
 }
 
-const packageDir = findPackageDir(projectDir);
+// 1. The app's own dependency declaration and lockfile.
+const appManifestPath = findUp(projectDir, "package.json");
+if (appManifestPath) {
+  const app = JSON.parse(readFileSync(appManifestPath, "utf8"));
+  const declared = app.dependencies?.[PACKAGE_NAME] ?? app.devDependencies?.[PACKAGE_NAME];
+  if (declared === undefined) {
+    report(false, "dependency", `${PACKAGE_NAME} is not declared in ${appManifestPath}. Fix: ${INSTALL_FIX}`);
+  } else if (!EXACT_VERSION.test(declared)) {
+    report(false, "dependency", `"${declared}" is not an exact version. Fix: ${INSTALL_FIX}`);
+  } else {
+    report(true, "dependency", `${PACKAGE_NAME}@${declared} pinned`);
+  }
+  const appDir = dirname(appManifestPath);
+  const lockfile = LOCKFILES.map((name) => findUp(appDir, name)).find((path) => path !== null);
+  if (lockfile) report(true, "lockfile", lockfile);
+  else report(false, "lockfile", "no lockfile found. Fix: run npm install, commit package-lock.json, install with npm ci");
+  if (app.engines?.node === undefined) warn("app engines", `no engines.node in ${appManifestPath}: copy the SDK range "${facts.sdk.engines.node}"`);
+  else if (app.engines.node !== facts.sdk.engines.node) warn("app engines", `"${app.engines.node}" differs from the SDK range "${facts.sdk.engines.node}"`);
+} else {
+  warn("dependency", `no package.json found above ${projectDir}`);
+}
+
+// 2. The installed package.
+const packageDir = findUp(projectDir, join("node_modules", ...PACKAGE_NAME.split("/"), "package.json"));
 if (!packageDir) {
-  report(false, "sdk", `${PACKAGE_NAME} not installed. npm install ${PACKAGE_NAME}@latest (Mainnet) or @devnet (Devnet)`);
+  report(false, "sdk", `${PACKAGE_NAME} not installed. Fix: ${INSTALL_FIX}`);
   process.exit(1);
 }
-const manifest = JSON.parse(readFileSync(join(packageDir, "package.json"), "utf8"));
-report(true, "sdk", `${PACKAGE_NAME}@${manifest.version} at ${packageDir}`);
+const installedDir = dirname(packageDir);
+const manifest = JSON.parse(readFileSync(packageDir, "utf8"));
+if (manifest.version === EXPECTED_VERSION) {
+  report(true, "sdk", `${PACKAGE_NAME}@${manifest.version} at ${installedDir}`);
+} else {
+  report(false, "sdk", `${PACKAGE_NAME}@${manifest.version} installed, this skill is written for ${EXPECTED_VERSION}. ` +
+    `Fix: ${INSTALL_FIX}, or update this skill (npx skills add Invisible-Labs/skills) and follow the installed .d.ts`);
+}
 
 const engines = manifest.engines?.node;
 report(!engines || satisfies(process.version, engines), "node", `${process.version}, SDK requires ${engines ?? "any"}`);
 
 const exportsMap = manifest.exports ?? {};
-const transferEntry = exportsMap[TRANSFER_EXPORT];
-report(Boolean(transferEntry), "transfer export", transferEntry
-  ? `${PACKAGE_NAME}/transfer available`
-  : "missing: install a release whose changelog lists @invisible-labs/sdk/transfer");
-report(Boolean(exportsMap[NODE_EXPORT]), "node export", exportsMap[NODE_EXPORT]
-  ? `${PACKAGE_NAME}/node available (fileStorage)`
-  : "missing: no fileStorage in this release");
+for (const entry of REQUIRED_EXPORTS) {
+  report(Boolean(exportsMap[entry]), `export ${entry}`, exportsMap[entry]
+    ? `${PACKAGE_NAME}${entry.slice(1)} available`
+    : `missing in this release. Fix: ${INSTALL_FIX}`);
+}
 
+const transferEntry = exportsMap[TRANSFER_EXPORT];
 const hasWorkerd = typeof transferEntry === "object" && transferEntry !== null && WORKERD_CONDITION in transferEntry;
 // Informational: only Cloudflare Workers projects need it, so it never fails the run.
 console.log(`note cloudflare workers: ${hasWorkerd
   ? `"${WORKERD_CONDITION}" export condition present (deploy with Wrangler, no WASM workaround)`
   : `no "${WORKERD_CONDITION}" export condition: no built-in Cloudflare Workers support in this release`}`);
 
+// 3. The build targets Mainnet: connect validates the network offline and opens no socket.
 if (transferEntry) {
-  const file = join(packageDir, typeof transferEntry === "string" ? transferEntry : transferEntry.import);
+  const file = join(installedDir, typeof transferEntry === "string" ? transferEntry : transferEntry.import);
   try {
     const sdk = await import(pathToFileURL(file).href);
-    let network = null;
-    for (const candidate of NETWORKS) {
-      try {
-        const client = await sdk.connect({ network: candidate });
-        await sdk.close(client);
-        network = candidate;
-        break;
-      } catch (error) {
-        const match = BUILD_MISMATCH.exec(String(error?.message));
-        if (match) { network = match[1]; break; }
-        throw error;
-      }
-    }
-    report(true, "network", `this build targets ${network} (npm tag @${NPM_TAG[network]}); pass network: "${network}" to connect`);
-    if (network === "mainnet") console.log("note Mainnet moves real SOL: get the developer's explicit OK before any real transfer.");
+    const client = await sdk.connect({ network: EXPECTED_NETWORK });
+    await sdk.close(client);
+    report(true, "network", `this build targets ${EXPECTED_NETWORK}; pass network: "${EXPECTED_NETWORK}" to connect`);
+    console.log("note Mainnet moves real SOL: get the developer's explicit OK before any funded transfer.");
   } catch (error) {
-    report(false, "network", `could not load the transfer entrypoint: ${error?.message ?? error}`);
+    report(false, "network", `this build does not accept network "${EXPECTED_NETWORK}" (${error?.message ?? "unknown error"}). Fix: ${INSTALL_FIX}`);
   }
 }
 process.exit(failed ? 1 : 0);

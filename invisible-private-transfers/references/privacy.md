@@ -5,7 +5,10 @@ what the app stores, logs or sends to analytics. Public sources:
 [On-chain footprint](https://docs.invisible.exchange/docs/on-chain),
 [Trust model](https://docs.invisible.exchange/docs/security),
 [Network privacy](https://docs.invisible.exchange/docs/privacy),
-[Protocol](https://docs.invisible.exchange/docs/protocol).
+[Protocol](https://docs.invisible.exchange/docs/protocol). Some of these pages still say "one payout
+fragment" or give older fee numbers: for payout parts and fees, follow
+[Send a private transfer](https://docs.invisible.exchange/docs/sdk/private-transfer) and
+`product-overview.md`.
 
 ## Three different things: never merge them
 
@@ -13,7 +16,15 @@ what the app stores, logs or sends to analytics. Public sources:
 | -------------------- | -------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
 | Visible entry        | The deposit: the user's wallet sends SOL to the transfer's deposit address in a public transaction        | Public. Anyone sees sender, amount, time     |
 | Exit, no direct link | The payout: the destination is paid from other liquidity, with no shared address with the deposit        | Heuristic: no direct on-chain link, not proof |
-| Attested coordinator | For user-to-user matches, which deposit pays which payout stays inside an attested TEE; addresses are kept in sealed memory (Beta: not independent of Azure owners) | Trust-minimized, not trustless               |
+| Cryptographic guarantees | The SDK verifies the coordinator attestation and binds the encrypted session to it; a Recovery Code can only refund to the deposit origin | Covers the channel and the refund path only |
+
+Trust assumption, not cryptography: for user-to-user matches, which deposit pays which payout stays
+inside the attested coordinator (a TEE: a confidential VM whose code is measured), with addresses in
+sealed memory. Trust-minimized, not trustless; in Beta not independent of the cloud provider's
+administrators.
+
+No cryptographic guarantee covers unlinkability: the attestation proves which code runs and secures
+the channel; the missing link between deposit and payout is a heuristic.
 
 Your app's own logs, database and analytics are a fourth thing: operational privacy. Invisible does
 not protect them; you do (see below).
@@ -41,8 +52,8 @@ not protect them; you do (see below).
   the Recovery Code is sent only after attestation passes. Never bypass it.
 - After the deposit, the coordinator signs payouts on its own under attested code and sealed policy:
   trust-minimized, not trustless.
-- Mainnet Beta runs on Azure confidential VMs. Its confidentiality does not hold against Azure
-  subscription owners or the team's Azure administrators. Do not claim the operator or cloud
+- Mainnet Beta runs on Azure confidential VMs. Its confidentiality does not hold against the
+  cloud provider's administrators or the cloud subscription owners (see the trust model). Do not claim the operator or cloud
   provider cannot see transfer data.
 - In Beta the coordinator sees the client's connection metadata (IP address). Tor and multi-RPC
   broadcast are planned after V1, not shipped.
@@ -64,15 +75,15 @@ not protect them; you do (see below).
 3. **Amounts are a signal.** Beta does not yet provide multi-fragment amount shaping, and amount
    correlation is a listed attack. A distinctive amount (an order total to the lamport) is easier to match than a
    common one; do not invent one for the user.
-4. **Payout window.** `instant` (default) pays right after matching, within about a minute,
-   possibly in 2 or 3 parts. With `1h`, `24h` or
+4. **Payout window.** `instant` (default) pays right after matching, sometimes in 2 or 3 parts. With `1h`, `24h` or
    `7d`, matching is not delayed, but the payout lands at an internal random time inside the window,
    never exposed. Timing is a named linking signal, so a longer window spreads it, at the cost of a
    later payment. Offer the longer windows when the recipient can wait; do not promise a measured
    privacy gain.
 5. **Same user on both sides.** Pass a stable `userId` (with `appNamespace`) so the coordinator never
    pays a user from deposits tagged with the same derived ID. One ID per user, not per wallet: a
-   per-wallet ID leaves the user's other wallets uncovered. See references/api.md.
+   per-wallet ID leaves the user's other wallets uncovered. Without `userId` nothing fails and the
+   protection is silently off. See `identity.md`.
 6. **A wallet the user controls.** Not an exchange account: the refund goes back to the sending
    address.
 
