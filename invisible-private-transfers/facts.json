@@ -1,11 +1,16 @@
 {
-  "$comment": "Snapshot of the SDK values the skill relies on, read from the SDK source and build. No generator lives in this repository: update it by hand with each SDK release. If the installed SDK types disagree, they win.",
+  "$comment": "Snapshot of the SDK values the skill relies on, read from the published @invisible-labs/sdk package at sdk.version. No generator lives in this repository: update it by hand with each SDK release, together with the skill text. If the installed SDK types disagree, they win.",
   "sdk": {
     "package": "@invisible-labs/sdk",
-    "release": "first @invisible-labs/sdk release that exports ./transfer (check the SDK changelog)",
+    "version": "0.3.0",
+    "network": "mainnet",
     "engines": {
       "node": "^22.23.4 || ^24.22.1 || ^26.12.1"
     },
+    "requiredExports": [
+      "./transfer",
+      "./node"
+    ],
     "entrypoints": [
       ".",
       "./events",
@@ -21,12 +26,7 @@
       "types",
       "workerd",
       "import"
-    ],
-    "npmTagByNetwork": {
-      "devnet": "devnet",
-      "mainnet": "latest"
-    },
-    "networkMismatchExample": "This SDK build targets devnet. Install @invisible-labs/sdk@latest to use mainnet."
+    ]
   },
   "exports": {
     "@invisible-labs/sdk/transfer": {
@@ -103,9 +103,26 @@
     "fileStorageKeyBytes": 32
   },
   "coordinator": {
+    "url": "wss://tee-azure.invisible.exchange/ws-noise",
+    "versionUrl": "https://tee-azure.invisible.exchange/version",
+    "intakePausedValue": "paused",
     "depositWindowMs": 900000,
     "maxPendingAdmissions": 18,
     "maxTransfersPerSocket": 64
+  },
+  "signedCoordinatorReleases": {
+    "$comment": "Capability of a later SDK release, absent from sdk.version above. minSdkVersion stays null until an SDK with signed coordinator releases and its signing keys is published on npm: fill it then, add RELEASE_NOT_APPROVED and SDK_OUTDATED to errorCodes.AttestationError, and recheck references/releases-and-testing.md against the published .d.ts. Until then the skill detects the capability by the option name in the installed types.",
+    "minSdkVersion": null,
+    "inSdkVersion": false,
+    "detectOption": "strictReleasePin",
+    "sessionOptions": [
+      "strictReleasePin",
+      "onReleaseTicketAccepted"
+    ],
+    "errorCodes": [
+      "RELEASE_NOT_APPROVED",
+      "SDK_OUTDATED"
+    ]
   },
   "errorCodes": {
     "AttestationError": [
@@ -172,5 +189,25 @@
       "NOISE_FRAME_TOO_LARGE",
       "CONNECTION_LOST"
     ]
+  },
+  "browser": {
+    "csp": {
+      "scriptSrc": [
+        "'self'",
+        "'unsafe-eval'"
+      ],
+      "connectSrc": [
+        "'self'",
+        "wss://tee-azure.invisible.exchange",
+        "https://tee-azure.invisible.exchange",
+        "https://sharedweu.weu.attest.azure.net"
+      ]
+    },
+    "chromeExtensionMv3": "not supported"
+  },
+  "fees": {
+    "protocolFeeBps": 0,
+    "lpFeeBpsOfLpFundedPart": 15,
+    "networkFeesDeducted": true
   }
 }

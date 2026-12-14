@@ -22,51 +22,69 @@ coordinator. Platform settings named below were not checked on those platforms.
 ## Create
 
 ```ts
-const client = await connect({ network, appNamespace, userIdSecret });
-try {
-  const t = await createTransfer(client, { amountLamports, destination, userId });
-  await db.insert({ ownerId: userId, transferId: t.transferId,
-    statusSecret: encrypt(t.statusSecret), recoveryCode: encrypt(t.recoveryCode) });
-  return { transferId: t.transferId, depositAddress: t.depositAddress,
-    amountLamports: t.amountLamports, depositExpiresAtMs: t.depositExpiresAtMs,
-    recoveryCode: t.recoveryCode }; // shown once to the user (Rule 5); never log this response
-} finally {
-  await close(client);
+import { close, connect, createTransfer } from "@invisible-labs/sdk/transfer";
+
+/** `userId` comes from your authenticated session; APP_NAMESPACE and userIdSecret from your config. */
+export async function createHandler(userId: string, amountLamports: number, destination: string) {
+  const client = await connect({ network: "mainnet", appNamespace: APP_NAMESPACE, userIdSecret });
+  try {
+    const t = await createTransfer(client, { amountLamports, destination, userId });
+    await db.insert({ ownerId: userId, transferId: t.transferId,
+      statusSecret: encrypt(t.statusSecret), recoveryCode: encrypt(t.recoveryCode) });
+    return { transferId: t.transferId, depositAddress: t.depositAddress,
+      amountLamports: t.amountLamports, depositExpiresAtMs: t.depositExpiresAtMs,
+      recoveryCode: t.recoveryCode }; // shown once to the user (Rule 6); never log this response
+  } finally {
+    await close(client);
+  }
 }
 ```
 
-- `createTransfer` can take up to about 30 s (admission retry). Give the function, and any gateway
+- `userId` is your authenticated user id, required by your API (`identity.md`); `userIdSecret` is
+  checked at cold start (at least 32 bytes).
+- `createTransfer` can take tens of seconds when the service is busy (about 20 s of admission retries,
+  then key setup). Give the function, and any gateway
   in front of it, a longer limit (Vercel `maxDuration`, Lambda timeout).
 - Store the row before returning. If the platform kills the function before that, the transfer is
   abandoned: no row, no deposit address shown, nothing to fund. It still holds one of the 18 shared
-  admission slots, at the latest about 15 minutes after it was requested.
+  admission slots, at most about 15 minutes after it was created.
 - Invoke create synchronously, never as a retried background job, and deduplicate per user or order
   before `createTransfer`: a platform retry creates a second transfer. On `REJECTED_RESOURCE_CAP`,
-  use the capacity backoff of [errors-and-recovery.md](errors-and-recovery.md).
+  use the capacity backoff of [errors-and-recovery.md](errors-and-recovery.md); same for
+  `RETRYABLE_BUSY` with `ERR_PRESEAL_ADMISSION_BUSY` (busy or paused, `browser-lifecycle.md`).
 
 ## Status (page polling or cron)
 
 ```ts
-import type { TransferUpdate } from "@invisible-labs/sdk/transfer";
+import { close, connect, waitForTransfer, type TransferUpdate } from "@invisible-labs/sdk/transfer";
 
-const row = await db.get(transferId);
-if (!row || row.ownerId !== userId) return notFound();
-if (row.outcome) return { outcome: row.outcome };
-const client = await connect({ network });
-const seen: { last?: TransferUpdate } = {};
-try {
-  const result = await waitForTransfer(client, transferId, {
-    statusSecret: decrypt(row.statusSecret),
-    onUpdate: (update) => { seen.last = update; },
-    signal: AbortSignal.timeout(10_000), // well below the function's limit
-  });
-  await db.update(transferId, { outcome: result.outcome });
-  return { outcome: result.outcome };
-} catch (error) {
-  if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
-  return { phase: seen.last?.phase ?? null, refundable: seen.last?.refundable ?? false };
-} finally {
-  await close(client);
+const STATUS_WAIT_MS = 10_000; // well below the function's limit
+
+export async function statusHandler(userId: string, transferId: string) {
+  const row = await db.get(transferId);
+  if (!row || row.ownerId !== userId) return notFound();
+  if (row.outcome) return { outcome: row.outcome };
+  const client = await connect({ network: "mainnet" });
+  const seen: { last?: TransferUpdate } = {};
+  try {
+    const result = await waitForTransfer(client, transferId, {
+      statusSecret: decrypt(row.statusSecret),
+      onUpdate: (update) => { seen.last = update; },
+      signal: AbortSignal.timeout(STATUS_WAIT_MS),
+    });
+    // Keep the amounts: a deposit-into-app flow credits paidLamports.
+    await db.update(transferId, result.outcome === "paid"
+      ? { outcome: result.outcome, paidLamports: result.paidLamports }
+      : result.outcome === "refunded"
+        ? { outcome: result.outcome, refundedLamports: result.refundedLamports }
+        : { outcome: result.outcome });
+    return { outcome: result.outcome };
+  } catch (error) {
+    if (!(error instanceof Error) || error.name !== "TimeoutError") throw error;
+    return { phase: seen.last?.phase ?? null, refundable: seen.last?.refundable ?? false };
+  } finally {
+    await close(client);
+  }
 }
 ```
 
@@ -78,13 +96,17 @@ try {
 ## Refund
 
 ```ts
-const row = await db.get(transferId);
-if (!row || row.ownerId !== userId) return notFound();
-const client = await connect({ network });
-try {
-  return await refundTransfer(client, transferId, { recoveryCode: decrypt(row.recoveryCode) });
-} finally {
-  await close(client);
+import { close, connect, refundTransfer } from "@invisible-labs/sdk/transfer";
+
+export async function refundHandler(userId: string, transferId: string) {
+  const row = await db.get(transferId);
+  if (!row || row.ownerId !== userId) return notFound();
+  const client = await connect({ network: "mainnet" });
+  try {
+    return await refundTransfer(client, transferId, { recoveryCode: decrypt(row.recoveryCode) });
+  } finally {
+    await close(client);
+  }
 }
 ```
 
@@ -92,7 +114,7 @@ try {
   status function, with the `statusSecret`, still reports `refunded`.
 - Offer Refund while the last status had `refundable: true`. In the local test (`24h` window), a
   funded transfer was locked for payout about 5 s after its deposit, so a poll every few seconds can
-  miss that window; Devnet and Mainnet timing was not measured.
+  miss that window; Mainnet timing was not measured.
 - Errors, as in [errors-and-recovery.md](errors-and-recovery.md): `CommandError` `REJECTED_STATE`
   with `coordinatorCode` means not refundable now (not funded yet, payout locked, or finished):
   show "This transfer cannot be refunded now." ([user-copy.md](user-copy.md)). Just after a deposit

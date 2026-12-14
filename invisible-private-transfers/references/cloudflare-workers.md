@@ -8,7 +8,7 @@ Complete example: [`telegram-bot/cloudflare-worker/`](https://github.com/Invisib
 ## Install and deploy
 
 ```sh
-npm install @invisible-labs/sdk@latest   # Mainnet; @devnet for Devnet
+npm install --save-exact @invisible-labs/sdk@0.3.0   # the version in facts.json; commit the lockfile
 npx wrangler deploy
 ```
 
@@ -47,8 +47,8 @@ Pick one:
   the `workerd` condition and are the shim this page says to remove.
 - Without storage, everything is lost when the isolate stops: resume with
   `waitForTransfer(client, transferId, { statusSecret })`, refund with the `recoveryCode`
-  (`references/errors-and-recovery.md`).
-- The Recovery Code is shown to the user in every case (Rule 5).
+  (`references/status-and-recovery.md`).
+- The Recovery Code is shown to the payer in every case (Rule 6).
 
 ## Long-running work
 

@@ -1,7 +1,10 @@
 # API of `@invisible-labs/sdk/transfer` and `/node`
 
-Read when you need an exact signature, option or field. The installed
+Read when you need an exact signature, option or field. Checked against SDK 0.3.0; the installed
 `node_modules/@invisible-labs/sdk/dist/transfer.d.ts` is authoritative.
+
+All amounts are integer lamports as a safe-integer `number`, never `bigint`. Parse and format SOL
+strings with BigInt, then convert.
 
 ## Entrypoints
 
@@ -13,7 +16,7 @@ Read when you need an exact signature, option or field. The installed
 
 ## Functions
 
-```ts
+```text
 connect(options: ConnectOptions): Promise<TransferClient>
 createTransfer(client: TransferClient, input: CreateTransferInput): Promise<Transfer>
 waitForTransfer(client: TransferClient, transferId: string, options?: WaitOptions): Promise<TransferResult>
@@ -39,7 +42,7 @@ fileStorage(directory: string, options: { encryptionKey: Uint8Array }): StorageA
 
 | Option               | Default        | Meaning                                                                       |
 | -------------------- | -------------- | ----------------------------------------------------------------------------- |
-| `network`            | required       | `"devnet"` or `"mainnet"`; must match the installed build                     |
+| `network`            | required       | Always `"mainnet"`. The type also lists another value: never use it           |
 | `clientPersistence`  | `false`        | `true`: `chrome.storage.local` in an extension, else `localStorage`; Node needs `storage` |
 | `storage`            | none           | A `StorageAdapter` (`fileStorage` on Node); implies persistence               |
 | `coordinatorUrl`     | build default  | Override; must be a non-loopback `wss://` URL                                 |
@@ -63,13 +66,14 @@ fileStorage(directory: string, options: { encryptionKey: Uint8Array }): StorageA
 | `amountLamports` | yes      | Exact integer lamports the user deposits, 1.5 to 100 SOL inclusive        |
 | `destination`    | yes      | Solana address that receives the payout                                   |
 | `payoutWindow`   | no       | `"instant"` (default), `"1h"`, `"24h"`, `"7d"`                            |
-| `userId`         | no       | Stable id of the paying user, hashed locally; needs `appNamespace`        |
+| `userId`         | no       | Stable id of the person whose wallets must stay unlinked (`identity.md`, "Value by action"), hashed locally into the batch exclusion ID; needs `appNamespace` |
 | `metadata`       | no       | `Record<string, string>` kept in the local record, never sent             |
 | `signal`         | no       | `AbortSignal`; aborting after acceptance abandons the transfer            |
 
-`userId` keeps one user's own deposits from paying that same user. One value per user (your account
-id), never per wallet or session, passed exactly as stored. Changing it, `appNamespace` or
-`userIdSecret` starts a new id.
+`userId` keeps one user's own deposits from paying that same user. Pass it on every transfer: without
+it nothing fails and the protection is off. One value per person, never per wallet or session,
+passed exactly as stored. Changing it, `appNamespace` or `userIdSecret` starts a new id. Which value
+to use: `identity.md`.
 
 ## `Transfer` (returned by `createTransfer`)
 
@@ -83,14 +87,15 @@ last: TransferUpdate | null, result: TransferResult | null }`.
 
 `TransferUpdate`: `{ transferId, phase: "awaiting_deposit" | "processing" | "refunding",
 refundable: boolean, paidLamports: number, payoutDeadlineMs: number | null }`. `refundable` is true
-only while a refund can be requested now. Instant payouts may land in 2 or 3 fragments, so
-`paidLamports` can grow before the outcome. A throwing `onUpdate` is ignored.
+only while a refund can be requested now. Instant payouts land in 1, 2 or 3 parts, so
+`paidLamports` can grow before the outcome. `payoutDeadlineMs` stays `null` until liquidity is
+reserved. A throwing `onUpdate` is ignored. Screens for each state: `status-and-recovery.md`.
 
 `TransferResult`:
 
 | `outcome`  | Fields                                                     | Meaning                                          |
 | ---------- | ---------------------------------------------------------- | ------------------------------------------------ |
-| `paid`     | `payouts: { signature, lamports }[]`, `paidLamports`, `feeLamports` | Payout landed at the destination        |
+| `paid`     | `payouts: { signature, lamports }[]`, `paidLamports`, `feeLamports` | Payout landed at the destination. `feeLamports` is the protocol fee only (`0` for new transfers), never the total cost |
 | `refunded` | `signature: string \| null`, `refundedLamports`             | Returned to the deposit origin                   |
 | `expired`  | none                                                       | No exact deposit credited before the deadline    |
 | `failed`   | none                                                       | Ended without payout or refund; keep the record  |
@@ -119,3 +124,15 @@ Types exported by `/transfer`: `ConnectOptions`, `ConnectionStatus`, `CreateTran
 `ListTransfersOptions`, `Network`, `Payout`, `PayoutWindow`, `RefundAccepted`,
 `RefundByRecoveryCode`, `RefundOptions`, `Transfer`, `TransferClient`, `TransferOutcome`,
 `TransferPhase`, `TransferRecord`, `TransferResult`, `TransferUpdate`, `WaitOptions`.
+
+## Root helpers used by this skill
+
+| Import from | What |
+| --- | --- |
+| `@invisible-labs/sdk` | `createSession`, `closeSession`, `attestation.current(session)`: the L2 attested-session check, no transfer |
+| `@invisible-labs/sdk/presets` | `INVISIBLE_COORDINATOR_URL`: the coordinator URL of this build |
+
+The root package also exports a low-level API (`/user`, `/lp`, `/events`, `/stats`, `/storage`). This
+skill uses `/transfer`, `/node`, the error classes and the L2 helpers only. The low-level names of
+same-user exclusion (`payoutPolicy.batchExclusionId`, `deriveBatchExclusionId`) are explained in
+`identity.md`.
