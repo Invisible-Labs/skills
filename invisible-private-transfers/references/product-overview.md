@@ -43,7 +43,7 @@ an exchange, not a promise of anonymity, not a payment processor with chargeback
 | Cryptographic guarantees | The SDK verifies the coordinator attestation and binds an encrypted session to it; a Recovery Code can only refund to the deposit origin | Covers the channel and the refund path. No cryptographic guarantee covers unlinkability |
 
 Your app's own logs, database and analytics are a fourth thing, operational privacy, which you
-protect. Details and banned words: `privacy.md`. Coding rules: `harness-rules.md`.
+protect. Details and banned words: `privacy.md`. Known traps: `pitfalls.md`.
 
 ## Features available to integrators
 

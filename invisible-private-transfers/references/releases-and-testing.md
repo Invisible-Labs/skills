@@ -1,7 +1,8 @@
 # Releases, versions and testing
 
-Read before installing, upgrading or testing. Invisible runs on Solana Mainnet only: there is no
-test network or sandbox for integrators. Install the exact version in `facts.json` and ignore every
+Read before installing, upgrading or testing. What to run at each stage and what to report:
+`agent-workflow.md`. Invisible runs on Solana Mainnet only: there is no
+test network or sandbox for integrators. Install the exact version in `facts.json`, never by tag, and ignore every
 other npm dist-tag.
 
 ## Install
@@ -13,17 +14,109 @@ other npm dist-tag.
   npm only warns on an engines mismatch unless `engine-strict` is set.
 - If you enforce a minimum release age on dependencies, exempt `@invisible-labs/sdk`: a required
   update would stay blocked.
-- If `check-env.mjs` reports a version newer than `facts.json`, the installed `.d.ts` wins; read the
+- Upgrade target: the version the SDK changelog names for the running coordinator. Update this
+  skill first (`npx skills add Invisible-Labs/skills`): its `facts.json` then names that version.
+- If `check-env.mjs` warns that the installed version is newer than `facts.json`, the installed `.d.ts` wins; read the
   [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog).
 
 ## Coordinator releases
 
-- Each SDK release accepts exactly one coordinator release. When a new coordinator is deployed, apps
-  on an older SDK stop connecting (`AttestationError`, usually `NOISE_BINDING_MISMATCH`, sometimes
-  `MRTD_MISMATCH` or `RUNTIME_MEASUREMENTS_MISMATCH`) until they update.
-- Watch the npm `latest` tag and the SDK changelog. Keep the upgrade short: bump the exact version,
-  run L0 to L2, redeploy.
+The SDK attests the coordinator before every session and accepts only an approved coordinator
+binary. What "approved" means depends on the installed SDK. Tell the two cases apart with
+`check-env.mjs` (line `coordinator releases`), or search the installed
+`node_modules/@invisible-labs/sdk/dist/*.d.ts` for `strictReleasePin`.
+
+| | Pinned SDK (no `strictReleasePin` in the types; this is 0.3.0) | SDK with signed coordinator releases (`strictReleasePin` in the types) |
+| --- | --- | --- |
+| Accepted coordinator | Only the one release built into this SDK version | The built-in release, or a newer one that proves a release ticket signed by Invisible |
+| After a coordinator release | The app stops connecting until you update the SDK | Keeps working with no update |
+| When you must update | Every coordinator release | Only an announced breaking change (`SDK_OUTDATED`), or to get SDK fixes |
+| Error for an unapproved coordinator | `AttestationError` `NOISE_BINDING_MISMATCH` (sometimes `MRTD_MISMATCH`, `RUNTIME_MEASUREMENTS_MISMATCH`) | `AttestationError` `RELEASE_NOT_APPROVED` |
+
+The version that introduces signed coordinator releases is not recorded in this skill yet
+(`facts.json` `signedCoordinatorReleases.minSdkVersion` is `null`): trust the installed types, not a
+version number.
+
+### Pinned SDK (0.3.0)
+
+- When a new coordinator is deployed, apps on an older SDK stop connecting until they update.
+- Follow the SDK changelog to learn about a release (the version behind npm `latest` moves with
+  it; still install by exact version). Keep the upgrade short: bump the exact version, run L0 to
+  L2, redeploy.
+- Early alert on 0.3.0: run `attested-session.mjs`, or the L2 snippet below, at startup or on a
+  schedule and alert the operator on any `AttestationError`.
 - Browsers: ship the new bundle and do not let clients keep a cached old one.
+
+### SDK with signed coordinator releases
+
+Only when `strictReleasePin` exists in the installed types. Nothing below exists in 0.3.0.
+
+- **Default: no update for a coordinator release.** The full attestation runs first, unchanged
+  (hardware quote, measurements, session binding). Only then, if the binary is not the built-in
+  one, the SDK checks the coordinator's release ticket: a signature by Invisible, verified against
+  public keys built into the SDK, naming that exact binary and its measurements, not expired, not
+  withdrawn, not older than the SDK's floor. The ticket never replaces attestation.
+- **`/transfer` `connect` follows this default and has no option for it.** `strictReleasePin` and
+  `onReleaseTicketAccepted` are options of the root `createSession` only: never pass either to
+  `connect` unless the installed `transfer.d.ts` lists it in `ConnectOptions`.
+- **`RELEASE_NOT_APPROVED`**: the running coordinator is neither the built-in release nor signed for
+  this SDK (no ticket, bad or expired ticket, withdrawn release, or a runtime without WebCrypto
+  Ed25519). Fail closed: "temporarily unavailable", alert the operator, check for an SDK update.
+  Never retry in a loop, never bypass.
+- **`SDK_OUTDATED`**: the release is approved but requires a newer SDK for this feature
+  (`minSdk.transfers` at session start, `minSdk.lp` when an LP client is created). The only fix is
+  to update the SDK. For this code only, `error.message` may go to the operator alert: it names
+  the required version and holds no user data. This is the announced breaking change: it is
+  preceded by dated deprecations (below).
+- **Deprecations.** A ticket lists `deprecations`: `{ surface, below, cutoff, message? }` means SDK
+  versions below `below` stop working for `surface` from the UTC date `cutoff`. The SDK reports
+  only those that apply to the installed version, through `onReleaseTicketAccepted`. Run the release
+  check below at startup or daily and alert the operator: this is your warning before
+  `SDK_OUTDATED`.
+- **Strict mode: `strictReleasePin: true`** accepts only the built-in release, as a pinned SDK
+  does. Choose it only if you review each coordinator release yourself before your app accepts it;
+  the cost is an SDK update at every coordinator release, with downtime in between. In strict mode
+  the error for a newer coordinator stays `NOISE_BINDING_MISMATCH`. Since `connect` has no strict
+  option, a strict integration uses the root session API, not `/transfer`: stop and ask the
+  developer before going that way.
+
+Release check for a `/transfer` app (root session, no slot, no funds; the same session as L2).
+**Does not compile on 0.3.0:** only for an SDK with signed coordinator releases.
+
+```ts
+import { closeSession, createSession, isInvisibleError, type AcceptedReleaseTicket } from "@invisible-labs/sdk";
+import { INVISIBLE_COORDINATOR_URL } from "@invisible-labs/sdk/presets";
+
+const RELEASE_BLOCKING_CODES = new Set(["RELEASE_NOT_APPROVED", "SDK_OUTDATED"]);
+
+/** Requires an SDK with signed coordinator releases. Call at startup or once a day. */
+export async function checkCoordinatorRelease(alertOperator: (text: string) => void): Promise<void> {
+  const onReleaseTicketAccepted = (ticket: AcceptedReleaseTicket): void => {
+    // Called only when the coordinator is newer than the release built into this SDK.
+    for (const item of ticket.deprecations) {
+      alertOperator(`Update @invisible-labs/sdk to ${item.below} or later before ${item.cutoff} (${item.surface})`);
+    }
+  };
+  try {
+    const session = await createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL, onReleaseTicketAccepted });
+    closeSession(session);
+  } catch (error) {
+    if (isInvisibleError(error) && RELEASE_BLOCKING_CODES.has(error.code)) {
+      alertOperator(`Invisible is unavailable for this SDK version: ${error.code}`);
+      return;
+    }
+    throw error;
+  }
+}
+```
+
+Strict variant: `createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL, strictReleasePin: true })`.
+It makes that one root session strict, not a `/transfer` client created with `connect`.
+
+### Both cases
+
+- Exact version and lockfile still apply: the installed SDK decides which releases and which
+  signing keys your app trusts.
 - At runtime, map every `AttestationError` to one "temporarily unavailable" state and alert
   yourself. Never bypass attestation, never retry it in a loop.
 - Transfers already created continue on the coordinator while you update. A Recovery Code refund
@@ -31,13 +124,13 @@ other npm dist-tag.
 
 ## Proof levels
 
-| Level | What runs | SOL | Shared cost |
-| --- | --- | --- | --- |
-| L0 Static | Strict typecheck, `check-env.mjs`, `review-checklist.mjs`, built-bundle scan | 0 | None |
-| L1 Offline | Your app against a fake of your own boundary; the real SDK with invalid inputs (refused before any socket) | 0 | None |
-| L2 Attested session | Root `createSession` then `closeSession` from your real host, with your production CSP | 0 | None |
-| L3 Unfunded transfer | One real `createTransfer`, never paid, ends `expired` | 0 | Holds one shared slot up to about 15 minutes |
-| L4 Funded smoke | One paid transfer on Mainnet, optionally one refund | Real | The developer's explicit OK and funds |
+| Level | What runs | Proves | Does not prove | SOL | Shared cost |
+| --- | --- | --- | --- | --- | --- |
+| L0 Static | Strict typecheck, `check-env.mjs`, `review-checklist.mjs`, built-bundle scan | Right SDK build, types, no known bad pattern | Any behavior | 0 | None |
+| L1 Offline | Your app against a fake of your own boundary; the real SDK with invalid inputs (refused before any socket) | Your screens, error text, guards and retries in every state | That the real service is reachable | 0 | None |
+| L2 Attested session | `attested-session.mjs`, or root `createSession` then `closeSession`, from your real host with your production CSP | Network path, attestation, SDK and coordinator release match | That a transfer can be created | 0 | None |
+| L3 Unfunded transfer | One real `createTransfer`, never paid, ends `expired` | Creation, the deposit screen with real values, the transfer WebAssembly under your CSP | Deposit detection, payout, refund | 0 | Holds one shared slot up to about 15 minutes |
+| L4 Funded smoke | One paid transfer on Mainnet, optionally one refund | The whole path, once | Other amounts, load, rare states (use L1) | Real | The developer's explicit OK and funds |
 
 - L2 is the recommended live check: it costs nothing and holds no slot.
 - L3 runs once, by hand, with the developer's go, never in CI or a loop (it creates a real Mainnet
@@ -58,7 +151,8 @@ import type {
 } from "@invisible-labs/sdk/transfer";
 
 export interface PrivateTransfers {
-  create(input: CreateTransferInput): Promise<Transfer>;
+  /** `userId` is required here although the SDK leaves it optional: a missing one must not compile. */
+  create(input: CreateTransferInput & { userId: string }): Promise<Transfer>;
   wait(transferId: string, onUpdate: (update: TransferUpdate) => void, signal?: AbortSignal): Promise<TransferResult>;
   refund(transferId: string): Promise<RefundAccepted>;
 }
@@ -84,6 +178,9 @@ export const FAKE_ERRORS = {
 ```
 
 ## L2: attested session, no slot
+
+On a Node host, one command runs it with the project's installed SDK:
+`node <skill-dir>/scripts/attested-session.mjs`. In a browser, or inside your own code:
 
 ```ts
 import { attestation, closeSession, createSession } from "@invisible-labs/sdk";

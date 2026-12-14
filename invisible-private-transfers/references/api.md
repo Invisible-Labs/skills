@@ -66,7 +66,7 @@ fileStorage(directory: string, options: { encryptionKey: Uint8Array }): StorageA
 | `amountLamports` | yes      | Exact integer lamports the user deposits, 1.5 to 100 SOL inclusive        |
 | `destination`    | yes      | Solana address that receives the payout                                   |
 | `payoutWindow`   | no       | `"instant"` (default), `"1h"`, `"24h"`, `"7d"`                            |
-| `userId`         | no       | Stable id of the paying user, hashed locally; needs `appNamespace`        |
+| `userId`         | no       | Stable id of the person whose wallets must stay unlinked (`identity.md`, "Value by action"), hashed locally into the batch exclusion ID; needs `appNamespace` |
 | `metadata`       | no       | `Record<string, string>` kept in the local record, never sent             |
 | `signal`         | no       | `AbortSignal`; aborting after acceptance abandons the transfer            |
 
@@ -133,4 +133,6 @@ Types exported by `/transfer`: `ConnectOptions`, `ConnectionStatus`, `CreateTran
 | `@invisible-labs/sdk/presets` | `INVISIBLE_COORDINATOR_URL`: the coordinator URL of this build |
 
 The root package also exports a low-level API (`/user`, `/lp`, `/events`, `/stats`, `/storage`). This
-skill uses `/transfer`, `/node`, the error classes and the L2 helpers only.
+skill uses `/transfer`, `/node`, the error classes and the L2 helpers only. The low-level names of
+same-user exclusion (`payoutPolicy.batchExclusionId`, `deriveBatchExclusionId`) are explained in
+`identity.md`.

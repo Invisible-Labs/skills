@@ -74,17 +74,20 @@ invisible-private-transfers/
     integration-guide      step-by-step integration by host, screens, first transfer
     recipes                withdraw, deposit into an app, fund a fresh wallet, pay someone,
                            request a payment, more than 100 SOL
-    identity               userId: same-user exclusion by host and by action
+    identity               userId, same-user exclusion and the batch exclusion ID, by host and action
     deposit                exact single payment, double-payment guard, QR
     status-and-recovery    status screens, refund button, Recovery Code form
     errors-and-recovery    error table and mapping
     browser-lifecycle      loading, reconnect, pause, CSP, extensions
-    releases-and-testing   exact pin, coordinator releases, proof levels L0-L4, funded smoke
-    harness-rules          engineering rules before shipping
-    acceptance             definition of done
+    releases-and-testing   exact pin, coordinator releases (pinned or signed), proof levels L0-L4,
+                           funded smoke
+    agent-workflow         what to run and report before coding, while coding, before "done";
+                           acceptance checklist; report template
+    pitfalls               real traps as symptom, cause, fix
     api, privacy, user-copy, node-and-telegram, web-and-extension, cloudflare-workers, serverless
   scripts/check-env.mjs    checks SDK version against facts.json, exports, Node, Mainnet build, lockfile (offline)
   scripts/review-checklist.mjs  heuristic scan of a project for the skill's rules
+  scripts/attested-session.mjs  one attested session from your host (network, no transfer, no funds)
   facts.json               SDK values the skill relies on, read from the SDK and updated by hand
 ```
 

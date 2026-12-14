@@ -21,7 +21,7 @@ node <skill-dir>/scripts/check-env.mjs
 
 - Commit the lockfile, install with `npm ci` in CI and production.
 - Pin Node to the SDK `engines` range (`.nvmrc`, Docker image, CI).
-- `check-env.mjs` must print no `FAIL`. Details: `releases-and-testing.md`.
+- `check-env.mjs` must print no `FAIL`; fix or explain every `WARN`. Details: `releases-and-testing.md`.
 
 ## Step 2: prove the connection from the real host (L2, no SOL, no slot)
 
@@ -188,7 +188,8 @@ routes. Details: `node-and-telegram.md` (HTTP status mapping, Telegram), `status
 ### Browser page
 
 - One client per page, created outside render, with `clientPersistence: true` and `appNamespace`.
-- `userId` = your account id from your backend, or the browser random ID (`identity.md`).
+- `userId` = an unguessable ID issued by your backend, or the browser random ID (`identity.md`).
+  If your server creates transfers too, create them all on the server.
 - Paying from the user's wallet, double-payment guard: `deposit.md`. Wallet code (Wallet Standard,
   QR): the [`web-app/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/web-app)
   example, plus the checks of `deposit.md`.
@@ -223,13 +224,16 @@ Map every error to a sentence before shipping: `errors-and-recovery.md` (what ea
    `expired`. Holds a shared slot up to about 15 minutes: never in CI or a loop.
 4. L4 funded smoke only with the developer's explicit OK, at least 1.5 SOL, from fresh wallets.
 
-Levels, fake interface, costs: `releases-and-testing.md`. Checklist: `acceptance.md`.
+Levels, fake interface, costs: `releases-and-testing.md`. Commands, checklist and report:
+`agent-workflow.md`.
 
 ## Step 7: keep it running
 
-- Each SDK release accepts one coordinator release. Watch the npm `latest` tag and the
-  [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog); bump the exact version, rerun
-  L0 to L2, redeploy. Until then, `AttestationError` means "temporarily unavailable".
+- SDK 0.3.0 accepts one coordinator release: after each coordinator release, bump the exact
+  version, rerun L0 to L2, redeploy. Follow the
+  [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog). An SDK with signed
+  coordinator releases needs this only for announced breaking changes
+  (`releases-and-testing.md`). Until updated, `AttestationError` means "temporarily unavailable".
 - Alert on repeated `AttestationError`, `StorageError` and transfers stuck in `failed`.
 - Keep `appNamespace`, the `userId` source and `userIdSecret` unchanged forever.
 - Delete terminal records you no longer need with `removeTransfer` (never a `failed` one).

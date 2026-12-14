@@ -26,7 +26,7 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
 
 1. **Exact SDK version, Mainnet, explicit OK for funds.** Install `@invisible-labs/sdk` at the exact
    `sdk.version` of `facts.json` with `--save-exact`, commit the lockfile, and pass
-   `network: "mainnet"` to `connect`. Ignore every other npm dist-tag. Never run a funded transfer,
+   `network: "mainnet"` to `connect`. Never install by tag (`latest`, `devnet`). Never run a funded transfer,
    fund a deposit, or tell the user to fund one without the developer's explicit OK. Read
    `references/releases-and-testing.md` before installing, upgrading or testing.
 2. **You never sign or send the deposit, and never ask for a private key or seed phrase.** The payer
@@ -40,10 +40,14 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
    already keeps a 5-minute margin. Hide Pay and QR when it returns 0 or once a payment started.
    Never fund an expired transfer: create a new one. Read `references/deposit.md`.
 5. **Pass a stable `userId` on every `createTransfer`, with `appNamespace` on `connect`** (the only
-   exception: a pay-now request where your app does not know the payer). Without it nothing fails:
-   the user's own deposit can pay that user's payout, a visible link between their wallets. One
-   value per person, the same on every transfer, never per session or transfer. Never change
-   `appNamespace`, the `userId` source or `userIdSecret` in production. Read
+   exception: a pay-now request where your app does not know the payer). This is the same-user
+   exclusion: the SDK hashes `userId` into an opaque batch exclusion ID, and the coordinator never
+   pays a user with SOL that came from a deposit carrying the same ID, directly or through a
+   liquidity provider it reimbursed. Without it nothing fails and nothing warns: the user's own
+   deposit can pay that user's payout, a visible link between their wallets. One private value per
+   person, the same on every transfer; never per wallet, session or transfer, never a public value
+   (wallet address, email) without a server `userIdSecret`, never one value for all users. Never
+   change `appNamespace`, the `userId` source or `userIdSecret` in production. Read
    `references/identity.md`.
 6. **`recoveryCode` is shown to the user once, right after creation, and never logged.** It exists
    only on the object returned by `createTransfer`. Show it to the payer by default (own panel or
@@ -76,7 +80,7 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
 | Understand the product, explain it, write product copy | `references/product-overview.md`, `references/privacy.md` |
 | Build a new integration from scratch | `references/integration-guide.md` |
 | Withdraw, deposit into an app, fund a fresh wallet, pay someone, request a payment, more than 100 SOL | `references/recipes.md` |
-| Any `connect` or `createTransfer` call | `references/identity.md` |
+| Any `connect` or `createTransfer` call: `userId`, same-user exclusion, batch exclusion ID | `references/identity.md` |
 | Deposit screen, Pay button, QR, treasury payment | `references/deposit.md` |
 | Status, outcome, refund button, Recovery Code form | `references/status-and-recovery.md` |
 | Error handling | `references/errors-and-recovery.md`, `references/user-copy.md` |
@@ -84,8 +88,9 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
 | Node backend, Telegram bot | `references/node-and-telegram.md` |
 | Cloudflare Worker | `references/cloudflare-workers.md` |
 | Vercel, Next.js route handlers, AWS Lambda | `references/serverless.md` |
-| Install, upgrade, test without funds, funded smoke | `references/releases-and-testing.md` |
-| Before shipping, reviewing, or saying "done" | `references/harness-rules.md`, `references/acceptance.md` |
+| Install, upgrade, coordinator releases, test without funds, funded smoke | `references/releases-and-testing.md` |
+| What to run and report at each stage; before saying "done"; reviewing an integration | `references/agent-workflow.md` |
+| Something fails or behaves oddly; known traps | `references/pitfalls.md` |
 | Exact signature, option, field | `references/api.md` |
 
 ## Examples to start from
@@ -107,6 +112,8 @@ and this skill differ, follow the skill.
   Mainnet build and the lockfile. Each failure prints the fix.
 - Ask, if not stated: which host (decision tree), single or multi user, which `userId` source,
   which action (`references/recipes.md`).
+- Follow `references/agent-workflow.md` from here to "done": it lists the commands of each stage
+  and the report to give the developer (done, proven at which level, not proven).
 
 ## Decision tree: where the transfer records live
 
@@ -178,10 +185,13 @@ try {
 
 ## Gotchas
 
-- **Coordinator releases.** Each SDK release accepts only the coordinator release it was built for.
-  After a coordinator release, older SDKs fail attestation (`AttestationError`, usually
-  `NOISE_BINDING_MISMATCH`, sometimes `MRTD_MISMATCH`). Fail closed, show "temporarily
-  unavailable", alert the operator, update the SDK. Never bypass attestation or retry it in a loop.
+- **Coordinator releases.** SDK 0.3.0 accepts only the coordinator release it was built for: after
+  a coordinator release it fails attestation (`AttestationError`, usually
+  `NOISE_BINDING_MISMATCH`) until you update the SDK. A later SDK (detected by `check-env.mjs`)
+  also accepts newer releases signed by Invisible, with no update and no option to set
+  (`RELEASE_NOT_APPROVED`, `SDK_OUTDATED` otherwise). Either way: fail closed, show "temporarily
+  unavailable", alert the operator. Never bypass attestation or retry it in a loop.
+  `references/releases-and-testing.md`.
 - **Capacity and busy.** `CommandError` `REJECTED_RESOURCE_CAP`: the 18 shared slots are full.
   `RETRYABLE_BUSY` with `coordinatorCode` `ERR_PRESEAL_ADMISSION_BUSY`: busy or paused (read
   `/version` to tell them apart, `references/browser-lifecycle.md`). Nothing started in either case;
@@ -209,7 +219,9 @@ try {
 - `references/integration-guide.md`: step-by-step integration by host, screens, first transfer.
 - `references/recipes.md`: withdraw, deposit into an app, fund a fresh wallet, pay someone, request
   a payment, more than 100 SOL.
-- `references/identity.md`: `userId` by host and by action, browser random ID, server secret.
+- `references/identity.md`: same-user exclusion and the batch exclusion ID (what it protects, how
+  it works, what happens without it), `userId` by host and by action, browser random ID, server
+  secret.
 - `references/deposit.md`: exact single payment, window recheck, double-payment guard, QR.
 - `references/status-and-recovery.md`: phase and outcome screens, refund button, Recovery Code form.
 - `references/errors-and-recovery.md`: error table and mapping, errors that do not exist.
@@ -218,16 +230,18 @@ try {
 - `references/node-and-telegram.md`: Express or HTTP backend, grammY bot, fileStorage, ownership.
 - `references/cloudflare-workers.md`: Wrangler, Durable Object storage, long-running work.
 - `references/serverless.md`: Vercel, Next.js route handlers, AWS Lambda.
-- `references/releases-and-testing.md`: exact pin, coordinator releases, proof levels L0 to L4, fake
-  at your boundary, funded smoke.
-- `references/harness-rules.md`: engineering rules before shipping (privacy levels, chain reads,
-  unknown outcomes, secrets, amounts, proof).
-- `references/acceptance.md`: definition of done.
+- `references/releases-and-testing.md`: exact pin, coordinator releases (pinned SDK, signed
+  releases, `strictReleasePin`), proof levels L0 to L4, fake at your boundary, funded smoke.
+- `references/agent-workflow.md`: what to run and report before coding, while coding and before
+  saying "done"; acceptance checklist with the proof for each line; report template.
+- `references/pitfalls.md`: real traps as symptom, cause, fix (CSP `EvalError`, double payment,
+  silent missing `userId`, wrong npm tag, short secret, raw errors on screen).
 - `references/privacy.md`: what is public and what is not, wording, integration choices.
 - `references/user-copy.md`: end-user text for every step, outcome and error.
 - `references/api.md`: every export, option, field and outcome.
-- `scripts/check-env.mjs`: environment check. `scripts/review-checklist.mjs`: heuristic scan for the
-  rules above (a review aid, not a proof).
+- `scripts/check-env.mjs`: environment check (offline). `scripts/review-checklist.mjs`: heuristic
+  scan for the rules above (a review aid, not a proof). `scripts/attested-session.mjs`: one attested
+  session from this host (L2: network, no transfer, no funds).
 - Public docs: https://docs.invisible.exchange/docs/sdk/private-transfer. Index for agents:
   https://docs.invisible.exchange/llms.txt (full text: `/llms-full.txt`). When in doubt, read the
   current docs and the installed `.d.ts`: this skill is a snapshot of SDK 0.3.0.

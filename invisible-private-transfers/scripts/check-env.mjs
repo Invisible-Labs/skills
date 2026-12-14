@@ -3,7 +3,7 @@
 // Usage: node <skill-dir>/scripts/check-env.mjs [projectDir]
 // Prints one line per check and exits 1 when a check fails. Opens no network connection:
 // `connect` validates the network against the installed build without opening a socket.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -17,6 +17,10 @@ const TRANSFER_EXPORT = "./transfer";
 const WORKERD_CONDITION = "workerd";
 const LOCKFILES = ["package-lock.json", "npm-shrinkwrap.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"];
 const EXACT_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
+const SIGNED_RELEASES_OPTION = facts.signedCoordinatorReleases.detectOption;
+const TYPES_DIR = "dist";
+const TYPES_SUFFIX = ".d.ts";
+const PLAIN_RELEASE = /^\d+\.\d+\.\d+$/;
 const INSTALL_FIX = `npm install --save-exact ${PACKAGE_NAME}@${EXPECTED_VERSION}`;
 
 const projectDir = resolve(process.argv[2] ?? process.cwd());
@@ -41,6 +45,13 @@ function satisfies(version, range) {
     if (clause.startsWith(">=")) return atLeast([major, minor, patch], parse(clause.slice(2)));
     return false;
   });
+}
+
+/** True for a plain x.y.z release above `expected`. A prerelease or tagged build is never "newer". */
+function isNewerRelease(version, expected) {
+  if (!PLAIN_RELEASE.test(version)) return false;
+  const [a, b] = [version, expected].map((text) => text.split(".").map(Number));
+  return a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
 }
 
 function findUp(start, relativePath) {
@@ -83,9 +94,13 @@ const installedDir = dirname(packageDir);
 const manifest = JSON.parse(readFileSync(packageDir, "utf8"));
 if (manifest.version === EXPECTED_VERSION) {
   report(true, "sdk", `${PACKAGE_NAME}@${manifest.version} at ${installedDir}`);
+} else if (isNewerRelease(manifest.version, EXPECTED_VERSION)) {
+  // A required SDK upgrade must not be blocked by an older copy of this skill.
+  warn("sdk", `${PACKAGE_NAME}@${manifest.version} installed is newer than this skill (${EXPECTED_VERSION}). ` +
+    `Update the skill (npx skills add Invisible-Labs/skills); until then the installed .d.ts wins over the skill text`);
 } else {
   report(false, "sdk", `${PACKAGE_NAME}@${manifest.version} installed, this skill is written for ${EXPECTED_VERSION}. ` +
-    `Fix: ${INSTALL_FIX}, or update this skill (npx skills add Invisible-Labs/skills) and follow the installed .d.ts`);
+    `Fix: ${INSTALL_FIX}`);
 }
 
 const engines = manifest.engines?.node;
@@ -104,6 +119,15 @@ const hasWorkerd = typeof transferEntry === "object" && transferEntry !== null &
 console.log(`note cloudflare workers: ${hasWorkerd
   ? `"${WORKERD_CONDITION}" export condition present (deploy with Wrangler, no WASM workaround)`
   : `no "${WORKERD_CONDITION}" export condition: no built-in Cloudflare Workers support in this release`}`);
+
+// Informational: which coordinator releases this SDK accepts (references/releases-and-testing.md).
+const typesDir = join(installedDir, TYPES_DIR);
+const acceptsSignedReleases = existsSync(typesDir) && readdirSync(typesDir)
+  .filter((name) => name.endsWith(TYPES_SUFFIX))
+  .some((name) => readFileSync(join(typesDir, name), "utf8").includes(SIGNED_RELEASES_OPTION));
+console.log(`note coordinator releases: ${acceptsSignedReleases
+  ? `signed coordinator releases supported (${SIGNED_RELEASES_OPTION} found in the installed types): a coordinator release needs no SDK update unless it is an announced breaking change`
+  : `pinned SDK (no ${SIGNED_RELEASES_OPTION} in the installed types): every coordinator release needs an SDK update`}`);
 
 // 3. The build targets Mainnet: connect validates the network offline and opens no socket.
 if (transferEntry) {

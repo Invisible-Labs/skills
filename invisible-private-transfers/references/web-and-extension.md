@@ -23,7 +23,8 @@ export const clientPromise = connect({ network: "mainnet", appNamespace: APP_NAM
 - `clientPersistence: true` keeps records in `localStorage`, so a reload resumes open transfers.
   This storage is readable by any script of the origin: it is not a vault. For stronger needs pass
   your own encrypting `StorageAdapter`.
-- `userId` on every `createTransfer`: your account id, or the browser random ID of `identity.md`.
+- `userId` on every `createTransfer`: an unguessable ID issued by your backend, or the browser
+  random ID (`identity.md`). With a backend that creates transfers, create them all there instead.
 - Never import `@invisible-labs/sdk/node` in browser code. Never ship `userIdSecret` in a bundle.
 
 ## Flow in the UI

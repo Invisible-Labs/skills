@@ -110,6 +110,20 @@
     "maxPendingAdmissions": 18,
     "maxTransfersPerSocket": 64
   },
+  "signedCoordinatorReleases": {
+    "$comment": "Capability of a later SDK release, absent from sdk.version above. minSdkVersion stays null until an SDK with signed coordinator releases and its signing keys is published on npm: fill it then, add RELEASE_NOT_APPROVED and SDK_OUTDATED to errorCodes.AttestationError, and recheck references/releases-and-testing.md against the published .d.ts. Until then the skill detects the capability by the option name in the installed types.",
+    "minSdkVersion": null,
+    "inSdkVersion": false,
+    "detectOption": "strictReleasePin",
+    "sessionOptions": [
+      "strictReleasePin",
+      "onReleaseTicketAccepted"
+    ],
+    "errorCodes": [
+      "RELEASE_NOT_APPROVED",
+      "SDK_OUTDATED"
+    ]
+  },
   "errorCodes": {
     "AttestationError": [
       "CERT_CHAIN_INVALID",
