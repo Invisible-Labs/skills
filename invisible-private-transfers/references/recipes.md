@@ -73,6 +73,10 @@ screen: "Private deposit", "Private withdraw". Off: the flow is unchanged. On: t
 Invisible, with no direct on-chain link between the user's outside wallet and their wallet in the
 app.
 
+Complete example to read (not to copy wholesale): [`deposit-withdraw/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/deposit-withdraw): Privy sign-in, the
+user's embedded Solana wallet, both toggles, the server-side `userId`, refunds and the Recovery
+Code. It also runs without a Privy account in its fake mode.
+
 This is "Deposit SOL into an app" and "Withdraw SOL from an app" above with one difference: there
 is no app treasury and no balance to credit. The destination (deposit) or the payer (withdraw) is
 the user's own wallet. Everything else in those two recipes and in "Facts shared by every recipe"

@@ -106,6 +106,7 @@ and this skill differ, follow the skill.
 | Telegram bot (Node) | [`telegram-bot/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/telegram-bot) |
 | Telegram bot (Workers) | [`telegram-bot/cloudflare-worker/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/telegram-bot/cloudflare-worker) |
 | Browser web app | [`web-app/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/web-app) |
+| App with accounts and embedded wallets (Privy): "Private deposit" / "Private withdraw" toggles | [`deposit-withdraw/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/deposit-withdraw) |
 
 ## Before writing code
 
