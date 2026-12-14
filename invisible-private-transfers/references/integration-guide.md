@@ -198,7 +198,8 @@ routes. Details: `node-and-telegram.md` (HTTP status mapping, Telegram), `status
 
 ### Telegram bot
 
-Node backend pattern plus: `userId = String(ctx.from.id)`; refuse when `ctx.from` is missing; never
+Node backend pattern plus: `userId = String(ctx.from.id)`; refuse when `ctx.from` is missing, is a
+bot, or `ctx.senderChat` is set (a fake sender, `identity.md`); never
 block the update handler on `createTransfer`; Recovery Code in its own message. `node-and-telegram.md`.
 
 ### Cloudflare Worker

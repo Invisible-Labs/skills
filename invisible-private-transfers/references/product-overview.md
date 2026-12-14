@@ -57,6 +57,7 @@ protect. Details and banned words: `privacy.md`. Known traps: `pitfalls.md`.
 | Status | Phase, refundability, amount paid so far, payout target time, final outcome | `waitForTransfer` with `onUpdate` |
 | Same-user exclusion | A user's own deposit never pays that user's payout | `userId` + `appNamespace`, see `identity.md` |
 | More than 100 SOL | Several transfers of 1.5 to 100 SOL, one after another | `recipes.md` |
+| Private toggle | A "Private deposit" or "Private withdraw" switch on an app's existing flow; works with key-based embedded wallets (such as Privy or Turnkey) with no change at the wallet provider | `recipes.md` |
 | Persistence | Transfers survive a restart or reload | `fileStorage` (Node), `clientPersistence` (browser), your own `StorageAdapter` |
 
 **Earn (liquidity providers)** exists but is not part of this skill: LPs pre-fund SOL that pays user

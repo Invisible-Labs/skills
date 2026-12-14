@@ -85,13 +85,20 @@ The payout waits for other liquidity; it never falls back to the user's own depo
 | --- | --- | --- |
 | Server with accounts (backend, serverless, bot) | Your account or auth user id, exactly as stored | Yes: at least 32 bytes, its own secret, never rotated |
 | Server for several API clients | `${clientId}:${theirUserId}` | Yes |
-| Telegram bot | `String(ctx.from.id)`. If `ctx.from` is missing, refuse the transfer; never use the chat id | Yes |
+| Telegram bot | `String(ctx.from.id)` of a real sender. Refuse the transfer when `ctx.from` is missing, `ctx.from.is_bot` is true or `ctx.senderChat` is set (below); never use the chat id | Yes |
 | Web app with a backend (login) | Create every transfer on the server: first row. The browser never calls `createTransfer` | Yes, on the server |
 | Browser-only app with your own login | An unguessable ID your backend issues once per account (random UUID). Never a sequential id, username or email | No |
 | Wallet-only browser app | A random ID stored once per browser (below) | No |
 | Last resort, server only | The user's wallet address, with `userIdSecret`. Covers that one wallet: a second wallet of the same person is not protected. Never from a browser | Yes, required |
 
 Never give one person several IDs (one per wallet, session or transfer): each extra ID leaves a gap.
+
+**Telegram: `from` is not always a person.** A channel post has no `from`. A message sent on behalf
+of a chat (an anonymous group admin, a linked channel) does have one: per the Telegram Bot API,
+`from` then "contains a fake sender user in non-channel chats" (`@GroupAnonymousBot` for every
+anonymous admin), and the real sender is in `sender_chat`. Used as `userId`, that fake user would put every anonymous
+admin of every group in one ID. Refuse all three cases:
+`if (!ctx.from || ctx.from.is_bot || ctx.senderChat) return ctx.reply(NO_SENDER_TEXT);`
 
 **One app, one derivation.** The same `userId` hashed with `userIdSecret` (server) and without it
 (browser) gives two different batch exclusion IDs. If your server creates any transfer for a user,

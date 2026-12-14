@@ -85,8 +85,11 @@ Validate the amount yourself first (BigInt parsing, `MIN_ENTRY_AMOUNT_LAMPORTS` 
 
 ## Telegram bot (grammY)
 
-- `userId = String(ctx.from.id)`. If `ctx.from` is missing (channel posts, anonymous admins), refuse
-  the transfer: never fall back to the chat id, which is shared in groups.
+- `userId = String(ctx.from.id)`, only for a real sender. Refuse the transfer when
+  `!ctx.from || ctx.from.is_bot || ctx.senderChat`: a channel post has no `from`, and a message sent
+  on behalf of a chat (anonymous group admin, linked channel) carries a fake sender user in `from`,
+  shared by every such sender, with the real sender in `sender_chat` (`identity.md`). Never fall
+  back to the chat id, which is shared in groups.
 - grammY handles updates in sequence: do not `await createTransfer` inside the handler (tens of
   seconds when busy). Start it in a detached async task, reply when it resolves.
 - Telegram delivers updates at least once: a redelivered `/send` creates a second transfer. Keep

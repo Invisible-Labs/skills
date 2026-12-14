@@ -73,7 +73,8 @@ invisible-private-transfers/
     product-overview       what Invisible is, privacy levels, features, lifecycle, fees, limits
     integration-guide      step-by-step integration by host, screens, first transfer
     recipes                withdraw, deposit into an app, fund a fresh wallet, pay someone,
-                           request a payment, more than 100 SOL
+                           request a payment, more than 100 SOL, private toggle on an
+                           existing deposit or withdraw flow (embedded wallets)
     identity               userId, same-user exclusion and the batch exclusion ID, by host and action
     deposit                exact single payment, double-payment guard, QR
     status-and-recovery    status screens, refund button, Recovery Code form

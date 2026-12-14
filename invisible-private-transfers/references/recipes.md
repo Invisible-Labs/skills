@@ -25,6 +25,8 @@ capacity: `product-overview.md`.
 | Pay someone | The payer's wallet | The recipient's fresh address | `instant` or `1h` | The payer's id |
 | Request a payment | The payer's wallet | The requester's fresh address | The requester's choice | The payer's id when known |
 | More than 100 SOL | As the base recipe | One fresh destination per part | The same for all parts | The same on every part |
+| Private toggle: deposit | The user's outside wallet | The user's own wallet in the app (embedded) | `instant` | The user's account id |
+| Private toggle: withdraw | The user's own wallet in the app (embedded, key-based) | The outside address the user chose | The user's choice | The same account id |
 
 ## Withdraw SOL from an app
 
@@ -62,6 +64,137 @@ address.
 - Sweeping many receiving addresses into one treasury links those addresses to each other, not to
   the users' wallets.
 - If the user refunds, nothing reaches your app: credit nothing.
+
+## Private toggle on an existing deposit or withdraw flow (embedded wallets such as Privy or Turnkey)
+
+The app already has a deposit screen and a withdraw screen, and each user has their own wallet in
+the app, often an embedded wallet from a provider such as Privy or Turnkey. Add one toggle per
+screen: "Private deposit", "Private withdraw". Off: the flow is unchanged. On: the SOL goes through
+Invisible, with no direct on-chain link between the user's outside wallet and their wallet in the
+app.
+
+This is "Deposit SOL into an app" and "Withdraw SOL from an app" above with one difference: there
+is no app treasury and no balance to credit. The destination (deposit) or the payer (withdraw) is
+the user's own wallet. Everything else in those two recipes and in "Facts shared by every recipe"
+still applies, except the fresh destination: on a deposit the destination is fixed (last bullet of
+"Private deposit").
+
+- Invisible needs nothing at the wallet provider: no setting, no new key. It is a payment step in
+  between. The SDK never signs; the provider signs the withdraw payment as it signs any other
+  transaction of your app. One thing to check: each transfer has a new deposit address, so a
+  provider policy that limits recipients to a fixed list blocks the withdraw payment.
+- `userId` = the user's account id in your app or auth provider (for example the provider's user
+  id), the same on deposits and withdrawals. Never the embedded wallet address, never one id per
+  wallet (`identity.md`).
+
+### Private deposit (toggle on the deposit screen)
+
+1. The toggle asks for an amount first (1.5 to 100 SOL). A normal deposit screen shows a permanent
+   address that takes any amount at any time; the private one cannot.
+2. Create the transfer with `destination` = the address the deposit screen shows today (the user's
+   wallet in the app) and `userId` = the account id.
+3. Replace the wallet address on screen with `depositAddress`, the exact amount, the send-before
+   time and the Recovery Code. Never show both addresses at once: a user who pays the wallet address
+   directly gets a normal, linked deposit.
+4. The user pays from their outside wallet (`deposit.md`: your Pay button, a QR code, or a manual
+   send). On `paid`, show the deposit as complete with `paidLamports`, found by `transferId`.
+
+```ts
+import { createTransfer, depositWindowRemainingMs, waitForTransfer } from "@invisible-labs/sdk/transfer";
+
+declare const appWalletAddress: string; // the user's wallet in your app: what the deposit screen shows today
+
+const privateDeposit = await createTransfer(client, {
+  amountLamports, // typed by the user, validated by the SDK
+  destination: appWalletAddress,
+  userId, // account id, never appWalletAddress
+});
+const sendBefore = new Date(Date.now() + depositWindowRemainingMs(privateDeposit.depositExpiresAtMs));
+show({
+  payTo: privateDeposit.depositAddress, // instead of appWalletAddress
+  exactAmount: formatSol(privateDeposit.amountLamports),
+  sendBefore,
+});
+show(privateDeposit.recoveryCode); // once, own panel, never logged
+const depositResult = await waitForTransfer(client, privateDeposit.transferId, { onUpdate: render });
+renderOutcome(depositResult); // "paid": complete, show paidLamports
+```
+
+- Say it on the screen: exact amount, one payment, before the time shown, from a regular wallet the
+  user controls. Not from an exchange: exchanges often change the amount, can miss the window, and a
+  refund would go to the exchange's address. Not from a multisig or smart wallet: a payment made
+  through a program is not detected.
+- A wrong amount, a late payment, a second payment or a payment through a program is not credited
+  and cannot be refunded with the SDK: treat it as lost, never promise it back (`deposit.md`).
+- The address is one-time. Tell the user not to save it or reuse it; a later payment to it is not
+  credited.
+- Create the transfer when the user confirms the amount, not when the screen opens or the toggle
+  flips: each transfer holds a shared slot.
+- The embedded wallet is the same destination on every deposit of that user. Each deposit still has
+  no direct link to the outside wallet, but that one address and what it does next are public. Do
+  not claim more (`privacy.md`).
+
+### Private withdraw (toggle on the withdraw screen)
+
+1. The user gives the amount and the outside address. Create the transfer with `destination` = that
+   address and the same `userId`.
+2. Recheck the window, then the user's wallet in the app pays `depositAddress`: one direct
+   `SystemProgram.transfer` of exactly `amountLamports`, signed through the wallet provider, sent
+   once. Guard against a second send as in `deposit.md`.
+3. Follow with `waitForTransfer`. `paid`: show `paidLamports`. `refunded`: the SOL is back in the
+   user's wallet in the app.
+
+```ts
+import { createTransfer, depositWindowRemainingMs, waitForTransfer, type Transfer } from "@invisible-labs/sdk/transfer";
+
+declare const outsideAddress: string; // typed by the user
+/**
+ * Yours: your wallet provider's sign-and-send, not part of the Invisible SDK. One direct
+ * SystemProgram.transfer of exactly transfer.amountLamports from the user's wallet in your app to
+ * transfer.depositAddress. Returns the signature.
+ */
+declare function sendFromAppWallet(transfer: Transfer): Promise<string>;
+
+const privateWithdraw = await createTransfer(client, { amountLamports, destination: outsideAddress, userId });
+show(privateWithdraw.recoveryCode); // the payer is the user's own wallet, so the code is the user's
+if (depositWindowRemainingMs(privateWithdraw.depositExpiresAtMs) === 0) {
+  showWindowClosed(); // nothing was sent: create a new transfer
+} else {
+  await sendFromAppWallet(privateWithdraw); // once; then check the signature status (deposit.md)
+  renderOutcome(await waitForTransfer(client, privateWithdraw.transferId, { onUpdate: render }));
+}
+```
+
+- **Wallet type decides if withdraw works.** The deposit is detected only as a top-level
+  `SystemProgram.transfer` whose source is the paying wallet. A key-based embedded wallet (its
+  Solana address is a plain ed25519 public key and the provider signs ordinary transactions) works.
+  A program-controlled wallet (smart wallet, multisig, PDA) pays through a CPI: not detected, not
+  credited. Keep the withdraw toggle off for those; the deposit toggle still works, since the wallet
+  only receives. Have the developer check the provider's docs for the wallet type in use, and prove
+  it with one funded transfer (L4, with the developer's OK) before shipping.
+- **Sponsored fees are fine.** The deposit origin is the source account of the transfer, not the
+  fee payer, so a provider or app fee payer changes nothing, as long as the transfer stays a
+  top-level instruction of exactly `amountLamports`. Other top-level instructions that do not pay
+  the deposit address (compute budget, for example) are ignored by the detection. Without
+  sponsoring, the wallet needs the amount plus the network fee.
+- Write the provider call from the provider's current docs, never from memory. Pointers, as of
+  December 2026: Privy documents `useSignAndSendTransaction` (`@privy-io/react-auth/solana`) and a
+  server-side `signAndSendTransaction`; Turnkey documents a `TurnkeySigner` in `@turnkey/solana`
+  and can broadcast for you. Build the same single transfer in every case.
+- A refund returns to the user's wallet in the app, so the user keeps the Recovery Code (unlike a
+  treasury withdrawal).
+- If the provider call fails without a clear user rejection, do not send again: check the
+  signature status first (`deposit.md`).
+- Withdraw: disable the toggle, with a short reason, when the amount is outside 1.5 to 100 SOL or
+  the wallet cannot cover amount plus fee. Deposit: block the amount outside the range. Do not split
+  silently.
+- `createTransfer` takes several seconds and can throw `REJECTED_RESOURCE_CAP` or `RETRYABLE_BUSY`:
+  loading state, then "try again later"; nothing started (`errors-and-recovery.md`).
+- Two wallets already linked by a normal deposit or withdrawal stay linked, and withdrawing to the
+  same outside wallet that deposited makes a link easy to guess: do not claim otherwise.
+- Where to call `createTransfer`: on your server when you have one (`userId` = the auth provider's
+  user id read from the verified session, `userIdSecret`, records in your storage), otherwise in the
+  browser with the rules of `identity.md`. Never both for the same users.
 
 ## Fund a fresh wallet
 

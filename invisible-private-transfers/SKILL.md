@@ -1,6 +1,6 @@
 ---
 name: invisible-private-transfers
-description: Explains Invisible (private SOL transfers on Solana Mainnet) and integrates it end to end with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, asks what Invisible is, how it works, its privacy model, fees or limits, or adds Invisible to a Telegram bot, Node backend, serverless function (Vercel, Next.js, AWS Lambda), Cloudflare Worker or browser web app; or builds a private withdrawal, a deposit into an app, funding of a fresh wallet, a payment to someone, or a transfer above 100 SOL; or asks about the deposit address, exact amount, deposit deadline, userId, Recovery Code, refunds, testing without funds, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
+description: Explains Invisible (private SOL transfers on Solana Mainnet) and integrates it end to end with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, asks what Invisible is, how it works, its privacy model, fees or limits, or adds Invisible to a Telegram bot, Node backend, serverless function (Vercel, Next.js, AWS Lambda), Cloudflare Worker or browser web app; or builds a private withdrawal, a deposit into an app, funding of a fresh wallet, a payment to someone, a transfer above 100 SOL, or a "private" toggle on an existing deposit or withdraw flow (including embedded wallets such as Privy or Turnkey); or asks about the deposit address, exact amount, deposit deadline, userId, Recovery Code, refunds, testing without funds, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
 license: MIT
 compatibility: Node.js ^22.23.4, ^24.22.1 or ^26.12.1 (not 23 or 25), Cloudflare Workers (/transfer only), or a browser page with Web Crypto, WebSocket and a CSP allowing 'unsafe-eval'. Chrome extensions (Manifest V3) are not supported. Written for @invisible-labs/sdk 0.3.0 (facts.json).
 metadata:
@@ -54,7 +54,8 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
    message, Copy or Download): it is the payer's way to refund if your app loses its data. It can
    refund, never redirect funds. Every app also offers a Recovery Code form
    (`references/status-and-recovery.md`). Exception: when your app's own treasury pays the deposit
-   (a withdrawal), the refund goes to the treasury, so keep the code encrypted server-side.
+   (a treasury withdrawal), the refund goes to the treasury, so keep the code encrypted server-side.
+   A withdrawal paid by the user's own wallet (private toggle) shows the code to the user.
 7. **`recoveryCode`, `statusSecret`, `userIdSecret` and storage keys are never logged and never put
    in a URL.** `userIdSecret` and storage keys never ship to a browser. A server never returns
    `statusSecret` to a client.
@@ -80,6 +81,7 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
 | Understand the product, explain it, write product copy | `references/product-overview.md`, `references/privacy.md` |
 | Build a new integration from scratch | `references/integration-guide.md` |
 | Withdraw, deposit into an app, fund a fresh wallet, pay someone, request a payment, more than 100 SOL | `references/recipes.md` |
+| "Private deposit" / "Private withdraw" toggle on an existing flow, embedded wallets (Privy, Turnkey) | `references/recipes.md` (private toggle) |
 | Any `connect` or `createTransfer` call: `userId`, same-user exclusion, batch exclusion ID | `references/identity.md` |
 | Deposit screen, Pay button, QR, treasury payment | `references/deposit.md` |
 | Status, outcome, refund button, Recovery Code form | `references/status-and-recovery.md` |
@@ -217,8 +219,9 @@ try {
 - `references/product-overview.md`: what Invisible is, privacy levels, features, lifecycle, fees,
   limits, Beta limits.
 - `references/integration-guide.md`: step-by-step integration by host, screens, first transfer.
-- `references/recipes.md`: withdraw, deposit into an app, fund a fresh wallet, pay someone, request
-  a payment, more than 100 SOL.
+- `references/recipes.md`: withdraw, deposit into an app, private toggle on an existing deposit or
+  withdraw flow (embedded wallets), fund a fresh wallet, pay someone, request a payment, more than
+  100 SOL.
 - `references/identity.md`: same-user exclusion and the batch exclusion ID (what it protects, how
   it works, what happens without it), `userId` by host and by action, browser random ID, server
   secret.

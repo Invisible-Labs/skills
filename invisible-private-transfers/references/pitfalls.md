@@ -90,7 +90,9 @@ text.
 ### A fallback value for `userId` (read in code)
 
 - Symptom: none. A Telegram bot used the chat id when `ctx.from` was missing: in a group, every
-  member then shares one ID, and one person has several.
+  member then shares one ID, and one person has several. Same result when it trusts `ctx.from` for
+  an anonymous group admin: Telegram fills it with a fake sender user shared by all of them
+  (`identity.md`).
 - Cause: any fallback (`chat.id`, a session id, `"anonymous"`, the wallet address in a browser).
 - Fix: no user, no transfer. Refuse with a sentence.
 
