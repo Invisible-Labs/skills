@@ -56,9 +56,11 @@ Only when `strictReleasePin` exists in the installed types. Nothing below exists
   one, the SDK checks the coordinator's release ticket: a signature by Invisible, verified against
   public keys built into the SDK, naming that exact binary and its measurements, not expired, not
   withdrawn, not older than the SDK's floor. The ticket never replaces attestation.
-- **`/transfer` `connect` follows this default and has no option for it.** `strictReleasePin` and
-  `onReleaseTicketAccepted` are options of the root `createSession` only: never pass either to
-  `connect` unless the installed `transfer.d.ts` lists it in `ConnectOptions`.
+- **`/transfer` `connect` follows this default.** `strictReleasePin` and
+  `onReleaseTicketAccepted` are options of `connect` and of the root `createSession`, with the
+  same meaning. `connect` applies them to every socket the client opens, reconnections included.
+  Pass them to `connect` only when the installed `transfer.d.ts` lists them in `ConnectOptions`.
+  On `connect`, the hook runs once per socket and a throw inside it is ignored.
 - **`RELEASE_NOT_APPROVED`**: the running coordinator is neither the built-in release nor signed for
   this SDK (no ticket, bad or expired ticket, withdrawn release, or a runtime without WebCrypto
   Ed25519). Fail closed: "temporarily unavailable", alert the operator, check for an SDK update.
@@ -76,9 +78,8 @@ Only when `strictReleasePin` exists in the installed types. Nothing below exists
 - **Strict mode: `strictReleasePin: true`** accepts only the built-in release, as a pinned SDK
   does. Choose it only if you review each coordinator release yourself before your app accepts it;
   the cost is an SDK update at every coordinator release, with downtime in between. In strict mode
-  the error for a newer coordinator stays `NOISE_BINDING_MISMATCH`. Since `connect` has no strict
-  option, a strict integration uses the root session API, not `/transfer`: stop and ask the
-  developer before going that way.
+  the error for a newer coordinator stays `NOISE_BINDING_MISMATCH`. A `/transfer` app chooses it on
+  `connect` (snippet below). It is a product decision: ask the developer before turning it on.
 
 Release check for a `/transfer` app (root session, no slot, no funds; the same session as L2).
 **Does not compile on 0.3.0:** only for an SDK with signed coordinator releases.
@@ -110,8 +111,21 @@ export async function checkCoordinatorRelease(alertOperator: (text: string) => v
 }
 ```
 
-Strict variant: `createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL, strictReleasePin: true })`.
-It makes that one root session strict, not a `/transfer` client created with `connect`.
+Strict mode for a `/transfer` client. Every socket of this client, reconnections included, accepts
+only the release built into the SDK. **Does not compile on 0.3.0.**
+
+```ts
+import { connect, type TransferClient } from "@invisible-labs/sdk/transfer";
+
+/** Requires an SDK with signed coordinator releases. Other `connect` options stay as in your app. */
+export async function connectStrict(): Promise<TransferClient> {
+  return connect({ network: "mainnet", strictReleasePin: true });
+}
+```
+
+For the release check above, the strict variant is
+`createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL, strictReleasePin: true })`: it makes
+that one root session strict. Set the option on both if the app uses both.
 
 ### Both cases
 

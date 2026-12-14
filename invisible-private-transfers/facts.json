@@ -119,6 +119,10 @@
       "strictReleasePin",
       "onReleaseTicketAccepted"
     ],
+    "connectOptions": [
+      "strictReleasePin",
+      "onReleaseTicketAccepted"
+    ],
     "errorCodes": [
       "RELEASE_NOT_APPROVED",
       "SDK_OUTDATED"

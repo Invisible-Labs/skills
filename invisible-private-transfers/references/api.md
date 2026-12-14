@@ -58,6 +58,9 @@ fileStorage(directory: string, options: { encryptionKey: Uint8Array }): StorageA
 - `userIdSecret: undefined` (missing env var): `TypeError`. Do not pass the key when unset.
 - `TransferClient` exposes `network`, `durableStorage` (true when records survive a restart) and
   `connection`.
+- Not in 0.3.0: an SDK with signed coordinator releases adds `strictReleasePin` and
+  `onReleaseTicketAccepted` to `ConnectOptions`. On 0.3.0 they are unknown options (`TypeError`).
+  See `references/releases-and-testing.md`.
 
 ## `CreateTransferInput`
 
