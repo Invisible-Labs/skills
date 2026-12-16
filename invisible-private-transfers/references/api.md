@@ -1,6 +1,7 @@
 # API of `@invisible-labs/sdk/transfer` and `/node`
 
-Read when you need an exact signature, option or field. Checked against SDK 0.3.0; the installed
+Read when you need an exact signature, option or field. Checked against the SDK release with open-amount deposits (version set
+at release); the installed
 `node_modules/@invisible-labs/sdk/dist/transfer.d.ts` is authoritative.
 
 All amounts are integer lamports as a safe-integer `number`, never `bigint`. Parse and format SOL
@@ -63,12 +64,14 @@ fileStorage(directory: string, options: { encryptionKey: Uint8Array }): StorageA
 
 | Field            | Required | Meaning                                                                  |
 | ---------------- | -------- | ------------------------------------------------------------------------ |
-| `amountLamports` | yes      | Exact integer lamports the user deposits, 1.5 to 100 SOL inclusive        |
 | `destination`    | yes      | Solana address that receives the payout                                   |
 | `payoutWindow`   | no       | `"instant"` (default), `"1h"`, `"24h"`, `"7d"`                            |
 | `userId`         | no       | Stable id of the person whose wallets must stay unlinked (`identity.md`, "Value by action"), hashed locally into the batch exclusion ID; needs `appNamespace` |
 | `metadata`       | no       | `Record<string, string>` kept in the local record, never sent             |
 | `signal`         | no       | `AbortSignal`; aborting after acceptance abandons the transfer            |
+| `amountLamports` | no       | Deprecated and ignored: never validated, sent or stored. Do not pass it   |
+
+The request carries no amount: the user's first transfer inside the range sets it.
 
 `userId` keeps one user's own deposits from paying that same user. Pass it on every transfer: without
 it nothing fails and the protection is off. One value per person, never per wallet or session,
@@ -77,17 +80,24 @@ to use: `identity.md`.
 
 ## `Transfer` (returned by `createTransfer`)
 
-`transferId`, `depositAddress`, `amountLamports`, `depositExpiresAtMs` (epoch ms), `destination`,
-`payoutWindow`, `recoveryCode` (hex), `statusSecret` (hex), `metadata`, `createdAtMs`.
+`transferId`, `depositAddress`, `minDepositLamports`, `maxDepositLamports`, `depositExpiresAtMs`
+(epoch ms), `destination`, `payoutWindow`, `recoveryCode` (hex), `statusSecret` (hex), `metadata`,
+`createdAtMs`. There is no `amountLamports`.
+
+`minDepositLamports` and `maxDepositLamports` are the inclusive deposit range (1.5 and 100 SOL in
+Beta): show them next to the address. The first single transfer inside the range, before
+`depositExpiresAtMs`, sets the amount; anything else is not credited.
 
 `TransferRecord` (from `listTransfers`): `{ transfer: Transfer without recoveryCode and statusSecret,
-last: TransferUpdate | null, result: TransferResult | null }`.
+last: TransferUpdate | null, result: TransferResult | null }`. A record stored before open-amount
+deposits reads as `minDepositLamports = maxDepositLamports =` its old amount.
 
 ## Progress and outcome
 
 `TransferUpdate`: `{ transferId, phase: "awaiting_deposit" | "processing" | "refunding",
-refundable: boolean, paidLamports: number, payoutDeadlineMs: number | null }`. `refundable` is true
-only while a refund can be requested now. Instant payouts land in 1, 2 or 3 parts, so
+refundable: boolean, receivedLamports: number, paidLamports: number, payoutDeadlineMs: number |
+null }`. `receivedLamports` is the gross credited deposit, `0` until a deposit is credited.
+`refundable` is true only while a refund can be requested now. Instant payouts land in 1, 2 or 3 parts, so
 `paidLamports` can grow before the outcome. `payoutDeadlineMs` stays `null` until liquidity is
 reserved. A throwing `onUpdate` is ignored. Screens for each state: `status-and-recovery.md`.
 
@@ -95,9 +105,9 @@ reserved. A throwing `onUpdate` is ignored. Screens for each state: `status-and-
 
 | `outcome`  | Fields                                                     | Meaning                                          |
 | ---------- | ---------------------------------------------------------- | ------------------------------------------------ |
-| `paid`     | `payouts: { signature, lamports }[]`, `paidLamports`, `feeLamports` | Payout landed at the destination. `feeLamports` is the protocol fee only (`0` for new transfers), never the total cost |
+| `paid`     | `payouts: { signature, lamports }[]`, `receivedLamports`, `paidLamports`, `feeLamports` | Payout landed at the destination. `receivedLamports` is the gross credited deposit: credit your user from it or from `paidLamports`, never from an expected amount. `feeLamports` is the protocol fee only (`0` for new transfers), never the total cost |
 | `refunded` | `signature: string \| null`, `refundedLamports`             | Returned to the deposit origin                   |
-| `expired`  | none                                                       | No exact deposit credited before the deadline    |
+| `expired`  | none                                                       | No deposit inside the range credited before the deadline |
 | `failed`   | none                                                       | Ended without payout or refund; keep the record  |
 
 `WaitOptions`: `{ statusSecret?, onUpdate?, signal? }`. Aborting `signal` stops waiting, never the
@@ -113,8 +123,8 @@ no record: the outcome can only be checked on chain at the deposit origin.
 
 | Name                        | Value                     |
 | --------------------------- | ------------------------- |
-| `MIN_ENTRY_AMOUNT_LAMPORTS` | `1500000000` (1.5 SOL)    |
-| `MAX_ENTRY_AMOUNT_LAMPORTS` | `100000000000` (100 SOL)  |
+| `MIN_ENTRY_AMOUNT_LAMPORTS` | `1500000000` (1.5 SOL), inclusive deposit range |
+| `MAX_ENTRY_AMOUNT_LAMPORTS` | `100000000000` (100 SOL), inclusive deposit range |
 | `DEFAULT_IDLE_CLOSE_MS`     | `60000`                   |
 | `DEFAULT_PERIODIC_CHECK_MS` | `300000`                  |
 | `MAX_TRANSFERS_PER_SOCKET`  | `64`                      |

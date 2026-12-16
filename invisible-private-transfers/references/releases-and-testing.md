@@ -160,8 +160,9 @@ export interface PrivateTransfers {
 
 - The real implementation calls `createTransfer`, `waitForTransfer` and `refundTransfer` on one
   client.
-- The fake scripts sequences: `awaiting_deposit` -> `processing` with a growing `paidLamports` ->
-  `paid`; `refundable: true` -> `refunding` -> `refunded`; `expired`; `failed`; a long `processing`
+- The fake scripts sequences: `awaiting_deposit` (`receivedLamports: 0`) -> `processing` with a
+  credited `receivedLamports` and a growing `paidLamports` -> `paid`; a `Transfer` with
+  `minDepositLamports` / `maxDepositLamports` and no amount; `refundable: true` -> `refunding` -> `refunded`; `expired`; `failed`; a long `processing`
   with `payoutDeadlineMs: null`.
 - Throw real SDK errors from the fake to test your error-to-text mapping:
 
@@ -201,9 +202,9 @@ schema validator loads. It does not load the FROST WebAssembly: only L3 does.
 
 ## L3: unfunded transfer
 
-1. Minimum amount, a destination you control, your real `userId` and `appNamespace`.
-2. Check: it resolves; your screen shows the exact amount, address, send-before time and Recovery
-   Code; Pay and QR hide when `depositWindowRemainingMs` returns 0; no CSP violation in a browser.
+1. No amount, a destination you control, your real `userId` and `appNamespace`.
+2. Check: it resolves; your screen shows the range (1.5 to 100 SOL), address, QR of the address
+   only, send-before time and Recovery Code; Pay and QR hide when `depositWindowRemainingMs` returns 0; no CSP violation in a browser.
 3. Do not pay. `waitForTransfer` ends `expired`.
 
 Each unfunded transfer holds one of the few admission slots shared by every integrator until it
@@ -212,6 +213,8 @@ expires: once, by hand.
 ## L4: funded Mainnet smoke
 
 - The developer's explicit OK and their own funds only. Locks at least 1.5 SOL until the outcome.
+- Send one transfer inside the range (1.5 SOL keeps the cost low). Check that the `paid` result has
+  `receivedLamports` equal to the amount sent and that your screen and accounting show it.
 - Cost of a paid test: deposit minus `paidLamports`. The LP fee is 15 bps of the LP-funded part (at
   most 0.00225 SOL on 1.5 SOL), plus Solana network fees, plus your own deposit transaction fee.
 - Cost of a refund test: deposit minus `refundedLamports`.

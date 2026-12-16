@@ -49,17 +49,21 @@ blocks the coordinator: fix it before writing more code.
 
 Every host, including a bot, shows the same steps. Text for each: `user-copy.md`.
 
-1. **Form.** Amount (1.5 to 100 SOL, parsed as text with BigInt), destination (with "use a fresh
-   address" hint), payout window. Validate before calling the SDK.
-2. **Confirm.** Amount, shortened destination, delivery window. Create the transfer only after this
+1. **Form.** Destination (with "use a fresh address" hint), payout window. No amount: the user's
+   transfer sets it. Validate before calling the SDK. An amount field exists only when your app
+   builds the wallet payment (1.5 to 100 SOL, parsed as text with BigInt, never sent to
+   `createTransfer`: `deposit.md`).
+2. **Confirm.** Shortened destination, delivery window. Create the transfer only after this
    and only when the payer is ready (a wallet connected in a browser): each transfer holds a shared
    slot.
-3. **Deposit request.** Exact SOL amount, deposit address (copy button), QR code, "send before
-   HH:MM", "send from a wallet you own". Pay button in a browser (`deposit.md`).
+3. **Deposit request.** Deposit address (copy button), QR code of the address only, the range
+   ("Send between 1.5 and 100 SOL", from `minDepositLamports` / `maxDepositLamports`), "send before
+   HH:MM", the one-transfer rule, "send from a wallet you own". Pay button in a browser (`deposit.md`).
 4. **Recovery Code.** Shown once, its own panel or message, Copy and Download, what it does.
-5. **Status.** Phase mapped to text, amount paid so far, expected time, refund button while
+5. **Status.** Phase mapped to text, amount received (`receivedLamports`, 0 until credited), amount
+   paid so far, expected time, refund button while
    `refundable` (`status-and-recovery.md`).
-6. **Outcome.** `paid` with `paidLamports`, `refunded`, `expired` "nothing was sent", `failed` with
+6. **Outcome.** `paid` with `receivedLamports` and `paidLamports`, `refunded`, `expired` "nothing was sent", `failed` with
    the transfer id and your support contact.
 7. **Recovery Code form.** Reachable without any stored data: refunds with the code alone.
 8. **Unavailable states.** Service busy or full, transfers paused, service could not be verified.
@@ -116,13 +120,11 @@ if (!client.durableStorage) throw new Error("Transfer records would be lost on r
 /** Called by your authenticated route. `accountId` comes from your session, never from the body. */
 export async function startTransfer(
   accountId: string,
-  amountLamports: number,
   destination: string,
   payoutWindow: PayoutWindow,
 ) {
   const transfer = await createTransfer(client, {
-    amountLamports,
-    destination,
+    destination, // no amount: the user's transfer sets it
     payoutWindow,
     userId: accountId, // same-user exclusion, see identity.md
     metadata: { ownerId: accountId, requestId: randomUUID() }, // stays local
@@ -132,7 +134,8 @@ export async function startTransfer(
   return {
     transferId: transfer.transferId,
     depositAddress: transfer.depositAddress,
-    amountLamports: transfer.amountLamports,
+    minDepositLamports: transfer.minDepositLamports,
+    maxDepositLamports: transfer.maxDepositLamports,
     depositExpiresAtMs: transfer.depositExpiresAtMs,
     recoveryCode: transfer.recoveryCode,
   };
