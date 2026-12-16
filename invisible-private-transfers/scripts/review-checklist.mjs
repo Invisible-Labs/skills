@@ -23,6 +23,8 @@ const LINE_RULES = [
   ["FAIL", "errors-wrong-entry", /import\s*\{[^}]*\b(?:CommandError|StorageError|TransportError|AttestationError|PolicyValidationError|normalizeError)\b[^}]*\}\s*from\s*["']@invisible-labs\/sdk\/transfer["']/, "error classes and normalizeError come from the root @invisible-labs/sdk"],
   ["WARN", "hardcoded-window", /\b15\s*\*\s*60\s*\*\s*1_?000\b|\b900_?000\b|\b10\s*\*\s*60\s*\*\s*1_?000\b/, "a hardcoded 15 or 10 minute duration: read depositExpiresAtMs and use depositWindowRemainingMs"],
   ["FAIL", "solana-pay-marker", /solana:[^"'`\s]*[?&](?:reference|memo)=/, "Solana Pay reference or memo puts a public marker on the deposit"],
+  // WARN, not FAIL: an app can hold other Solana Pay links (a non-private checkout) that rightly carry an amount.
+  ["WARN", "solana-pay-amount", /solana:[^"'`\s]*[?&]amount=/, "Solana Pay amount on a deposit QR: the request carries no amount, the QR is the address only and the user picks 1.5 to 100 SOL"],
   ["WARN", "connect-without-network", /\bconnect\(\s*\{(?![^}]*\bnetwork\b)[^}]*\}/, "connect without an explicit network"],
   ["FAIL", "network-not-mainnet", /\bnetwork\s*:\s*["'`](?!mainnet["'`])\w+["'`]/, "Invisible runs on Mainnet only: pass network: \"mainnet\""],
   ["WARN", "normalize-error-shown", /(?:\{\s*normalizeError\(|\b(?:alert|reply|show\w*|set\w*(?:Error|Message|Status)\w*|toast\w*)\(\s*normalizeError\()/, "normalizeError output shown to a user: it carries codes, lamports and user input; map error.code to user-copy.md sentences"],

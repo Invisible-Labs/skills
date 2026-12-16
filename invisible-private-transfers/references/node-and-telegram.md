@@ -80,8 +80,9 @@ shutdown (`close` rejects every wait) and on permanent errors (`StorageError`,
 | `AttestationError`, `TransportError`            | 503  |
 | `StorageError`                                  | 500, alert the operator |
 
-Validate the amount yourself first (BigInt parsing, `MIN_ENTRY_AMOUNT_LAMPORTS` /
-`MAX_ENTRY_AMOUNT_LAMPORTS`) so the message speaks SOL: the SDK message speaks lamports.
+`createTransfer` takes no amount. When your server builds the wallet payment itself (an embedded
+wallet), validate that amount yourself (BigInt parsing, `MIN_ENTRY_AMOUNT_LAMPORTS` /
+`MAX_ENTRY_AMOUNT_LAMPORTS`) and answer in SOL; never pass it to `createTransfer`.
 
 ## Telegram bot (grammY)
 
@@ -95,8 +96,10 @@ Validate the amount yourself first (BigInt parsing, `MIN_ENTRY_AMOUNT_LAMPORTS` 
 - Telegram delivers updates at least once: a redelivered `/send` creates a second transfer. Keep
   the handler fast so the update is acknowledged; deduplicate by `update_id` if it matters.
 - Put the chat id in `metadata` and filter `listTransfers` by it for `/status` and `/refund`.
-- Message 1: exact SOL amount (from `amountLamports`, no float), `depositAddress`, deadline, "send
-  from a wallet you control".
+- Message 1: `depositAddress`, the range ("Send between 1.5 and 100 SOL", from
+  `minDepositLamports` / `maxDepositLamports`, no float), deadline, the one-transfer rule, "send
+  from a wallet you control". `/send` asks no amount.
+- On `paid`: the amount received (`receivedLamports`) and paid out (`paidLamports`).
 - Message 2, right after: the Recovery Code alone, shown once. Say what it does (refunds the deposit
   to the sending wallet if the bot loses its data, until its payout is locked), that anyone holding it
   can cancel the transfer, and that Telegram keeps chat history. Send it by default; never log it.

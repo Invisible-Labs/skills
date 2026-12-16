@@ -69,11 +69,12 @@ not protect them; you do (see below).
 
 1. **A fresh destination for every transfer.** Payouts are designed for a fresh destination;
    destination reuse is a named linking signal. Do not reuse a destination across transfers.
-2. **No marker on the deposit.** Plain transfer of exactly `amountLamports`. In a Solana Pay link,
-   never add `reference` (extra account keys) or `memo` (a Memo instruction): both are public and
+2. **No marker on the deposit.** One plain transfer inside the range. A Solana Pay link carries the
+   address only: no `amount`, never `reference` (extra account keys) or `memo` (a Memo instruction): both are public and
    tie the deposit to your app or order.
 3. **Amounts are a signal.** Beta does not yet provide multi-fragment amount shaping, and amount
-   correlation is a listed attack. A distinctive amount (an order total to the lamport) is easier to match than a
+   correlation is a listed attack. The amount the user sends is public, like the sender and the
+   time. A distinctive amount (an order total to the lamport) is easier to match than a
    common one; do not invent one for the user.
 4. **Payout window.** `instant` (default) pays right after matching, sometimes in 2 or 3 parts. With `1h`, `24h` or
    `7d`, matching is not delayed, but the payout lands at an internal random time inside the window,

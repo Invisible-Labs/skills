@@ -9,7 +9,6 @@ Read when handling errors from any SDK call. Screens and the refund flow:
 import { AttestationError, CommandError, PolicyValidationError, TransportError } from "@invisible-labs/sdk";
 
 const TEXT = {
-  invalidAmount: "Amount must be 1.5 to 100 SOL.",
   invalidDestination: "This is not a valid Solana address.",
   full: "Too many transfers are waiting right now. Please try again in a few minutes.",
   busy: "The service is busy. Try again in a moment.",
@@ -21,7 +20,6 @@ const TEXT = {
 /** Maps a createTransfer error to user text. `intakePaused` comes from your /version read. */
 export function createErrorText(error: unknown, intakePaused: boolean): string {
   if (error instanceof PolicyValidationError) {
-    if (error.code === "INVALID_AMOUNT") return TEXT.invalidAmount;
     if (error.code === "INVALID_DESTINATION_ADDRESS") return TEXT.invalidDestination;
     return TEXT.generic;
   }
@@ -50,7 +48,7 @@ export function createErrorText(error: unknown, intakePaused: boolean): string {
 | --- | --- | --- |
 | `connect` | `TypeError` | Unknown option or bad value: fix the code |
 | `connect` | `Error` "This SDK build targets ..." | Wrong `network`: pass `"mainnet"` |
-| `createTransfer` | `PolicyValidationError` `INVALID_AMOUNT`, `INVALID_DESTINATION_ADDRESS` | Bad input; nothing sent |
+| `createTransfer` | `PolicyValidationError` `INVALID_DESTINATION_ADDRESS` | Bad input; nothing sent. `createTransfer` takes no amount and never throws `INVALID_AMOUNT` (`amountLamports` is ignored) |
 | `createTransfer` | `PolicyValidationError` `INVALID_PAYOUT_PLAN` | Bad payout input, or an empty or space-padded `userId` or `appNamespace`, or a `userIdSecret` under 32 bytes or with surrounding whitespace: fix the input or the configuration; nothing sent |
 | `createTransfer` | `TypeError` | Unknown `payoutWindow`, or `userId` without `appNamespace` |
 | `createTransfer` | `CommandError` `REJECTED_RESOURCE_CAP` | All shared slots taken; nothing started; back off and retry later |
@@ -67,9 +65,9 @@ export function createErrorText(error: unknown, intakePaused: boolean): string {
 
 ## Errors that do not exist
 
-- **A wrong deposit amount raises no error.** It is not credited; the transfer keeps waiting, and an
-  exact payment inside the window is still credited. Without one, it ends `expired`. The SDK cannot
-  recover the wrong payment: never promise it back.
+- **A deposit outside the range (1.5 to 100 SOL) raises no error.** It is not credited; the
+  transfer ends `expired` if no transfer inside the range lands before the deadline. The SDK cannot
+  recover the payment: it stays on the deposit address, never promise it back.
 - **A late deposit raises no error** either: not credited, not refundable with the SDK.
 - **A second payment** to the same deposit address is not credited: treat it as lost
   (`deposit.md`).

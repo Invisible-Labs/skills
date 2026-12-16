@@ -13,6 +13,10 @@ Skills follow the open [Agent Skills](https://agentskills.io/specification) form
 > **Real funds.** Invisible runs on Solana Mainnet only; the skill pins `@invisible-labs/sdk` to the
 > exact version in `facts.json`. It tells the assistant never to send or fund a transfer without
 > your explicit confirmation, and how to test without funds first.
+>
+> **Open-amount deposits.** Requires the `@invisible-labs/sdk` release with open-amount deposits
+> (the request carries no amount): the user sends one transfer between 1.5 and 100 SOL, and the app
+> credits the amount received.
 
 ## Install
 
@@ -76,7 +80,8 @@ invisible-private-transfers/
                            request a payment, more than 100 SOL, private toggle on an
                            existing deposit or withdraw flow (embedded wallets)
     identity               userId, same-user exclusion and the batch exclusion ID, by host and action
-    deposit                exact single payment, double-payment guard, QR
+    deposit                one payment of 1.5 to 100 SOL (it sets the amount), double-payment
+                           guard, address-only QR
     status-and-recovery    status screens, refund button, Recovery Code form
     errors-and-recovery    error table and mapping
     browser-lifecycle      loading, reconnect, pause, CSP, extensions

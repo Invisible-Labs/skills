@@ -9,31 +9,35 @@ Exhaustive `switch` ending in `assertNever`: a new state in a future SDK must br
 
 | State | Text |
 | --- | --- |
-| `awaiting_deposit` | "Waiting for your payment of exactly X SOL before HH:MM." |
-| `processing`, `paidLamports === 0`, `payoutDeadlineMs === null` | "Payment received. It will be sent once matched; this can take a while when activity is low." |
-| `processing`, `paidLamports === 0`, deadline set | "Payment received. Expected by HH:MM." (a target, never "guaranteed") |
-| `processing`, `paidLamports > 0` | "X of Y SOL sent." (`instant` can land in 1, 2 or 3 parts) |
+| `awaiting_deposit` | "Waiting for your payment of 1.5 to 100 SOL before HH:MM." (the range of the transfer) |
+| `processing`, `paidLamports === 0`, `payoutDeadlineMs === null` | "Payment of X SOL received. It will be sent once matched; this can take a while when activity is low." |
+| `processing`, `paidLamports === 0`, deadline set | "Payment of X SOL received. Expected by HH:MM." (a target, never "guaranteed") |
+| `processing`, `paidLamports > 0` | "Y SOL sent so far." (`instant` can land in 1, 2 or 3 parts) |
 | `refunding` | "Refund in progress to the wallet you paid from." |
-| `paid` | Show `paidLamports`. Never "paid" before this outcome |
+| `paid` | Show `receivedLamports` (sent) and `paidLamports` (paid out). Never "paid" before this outcome |
 | `refunded` | Show `refundedLamports` (lower than the deposit: network fees) |
-| `expired` | "Nothing was sent." No refund promise |
+| `expired` | "Nothing was sent." No deposit inside the range was credited in time. No refund promise |
 | `failed` | The `transferId` and your support contact; keep the record |
 
 ```ts
-import type { TransferResult, TransferUpdate } from "@invisible-labs/sdk/transfer";
+import type { Transfer, TransferResult, TransferUpdate } from "@invisible-labs/sdk/transfer";
 
 function assertNever(value: never): never {
   throw new Error(`Unhandled transfer state: ${String(value)}`);
 }
 
-export function progressText(update: TransferUpdate, amountSol: string): string {
+type DepositRange = Pick<Transfer, "minDepositLamports" | "maxDepositLamports">;
+
+export function progressText(update: TransferUpdate, range: DepositRange): string {
   switch (update.phase) {
-    case "awaiting_deposit":
-      return `Waiting for your payment of exactly ${amountSol} SOL.`;
-    case "processing":
-      if (update.paidLamports > 0) return `${formatSol(update.paidLamports)} of ${amountSol} SOL sent.`;
-      if (update.payoutDeadlineMs === null) return "Payment received. It will be sent once matched.";
-      return `Payment received. Expected by ${formatTime(update.payoutDeadlineMs)}.`;
+    case "awaiting_deposit": // no amount yet: receivedLamports is 0 until credited
+      return `Waiting for your payment of ${formatSol(range.minDepositLamports)} to ${formatSol(range.maxDepositLamports)} SOL.`;
+    case "processing": {
+      const received = `Payment of ${formatSol(update.receivedLamports)} SOL received.`;
+      if (update.paidLamports > 0) return `${formatSol(update.paidLamports)} SOL sent so far.`;
+      if (update.payoutDeadlineMs === null) return `${received} It will be sent once matched.`;
+      return `${received} Expected by ${formatTime(update.payoutDeadlineMs)}.`;
+    }
     case "refunding":
       return "Refund in progress to the wallet you paid from.";
     default:
@@ -44,7 +48,7 @@ export function progressText(update: TransferUpdate, amountSol: string): string 
 export function outcomeText(result: TransferResult): string {
   switch (result.outcome) {
     case "paid":
-      return `Done. The recipient received ${formatSol(result.paidLamports)} SOL.`;
+      return `Done. You sent ${formatSol(result.receivedLamports)} SOL; the recipient received ${formatSol(result.paidLamports)} SOL.`;
     case "refunded":
       return `Refunded: ${formatSol(result.refundedLamports)} SOL sent back to the wallet you paid from.`;
     case "expired":

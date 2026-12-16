@@ -3,7 +3,8 @@
 Read when writing any message, label or screen that an end user sees. Use these sentences, or
 equivalents just as plain. English, short, no jargon: never show lamports, coordinator,
 attestation, TEE, FROST, DKG, LP, sealed state or error codes. Amounts in SOL from
-`amountLamports` / `paidLamports` (BigInt formatting, no float). Times in the user's local time.
+`minDepositLamports` / `maxDepositLamports`, `receivedLamports` / `paidLamports` (BigInt
+formatting, no float). Times in the user's local time.
 
 The first three feature descriptions below are the ones on the docs Examples page. Message wording used by the
 example apps: [Telegram bot](https://github.com/Invisible-Labs/invisible-examples/blob/main/telegram-bot/src/bot.ts),
@@ -25,22 +26,26 @@ example apps: [Telegram bot](https://github.com/Invisible-Labs/invisible-example
 
 | Moment           | Text                                                                                          |
 | ---------------- | --------------------------------------------------------------------------------------------- |
-| Amount field     | "Amount: 1.5 to 100 SOL."                                                                     |
+| Amount field (only when your app builds the wallet payment) | "Amount: 1.5 to 100 SOL."                       |
 | Recipient field  | "Recipient's Solana address. For more privacy, use one that has never received a transfer."  |
 | Delivery: instant | "Instant: sent as soon as it is matched. It may arrive in 2 or 3 parts."                    |
 | Delivery: 1h/24h/7d | "Within 24 hours of being matched: sent at a random time, which can make it harder to link to your deposit. It can take longer when there is little activity." |
-| Confirm          | "Send 2 SOL privately to 7xKX...AsU? Delivery: within 24 hours of being matched, no guaranteed time." |
+| Confirm          | "Send SOL privately to 7xKX...AsU? Delivery: within 24 hours of being matched, no guaranteed time." |
 
-Replace the numbers with the real values. Build the range from `MIN_ENTRY_AMOUNT_LAMPORTS` and
-`MAX_ENTRY_AMOUNT_LAMPORTS`.
+Replace the numbers with the real values. No amount is asked before the transfer: the user's
+payment sets it. Build the range from `transfer.minDepositLamports` and
+`transfer.maxDepositLamports` (before a transfer exists: `MIN_ENTRY_AMOUNT_LAMPORTS` and
+`MAX_ENTRY_AMOUNT_LAMPORTS`).
 
 ## Deposit request
 
 Right after `createTransfer`; the time is `Date.now() + depositWindowRemainingMs(depositExpiresAtMs)`.
 
-- "Send exactly 2 SOL to this address before 14:05."
-- "Any other amount, or a late payment, will not be credited."
+- "Send between 1.5 and 100 SOL to this address before 14:05."
+- "One transfer from a wallet you own. The first one in this range sets the amount; another amount,
+  a second transfer or a late one is not credited."
 - "Send from a wallet you own, not an exchange: a refund goes back to the sending wallet."
+- QR code: the address only, no amount (`deposit.md`).
 - Once `depositWindowRemainingMs` is 0, replace the address and QR code with: "This deposit window
   has closed. Do not send anything to this address. Start a new transfer."
 
@@ -60,13 +65,13 @@ Shown once, in its own message or panel, with Copy and Download.
 
 | SDK state                           | Text                                                                             |
 | ----------------------------------- | -------------------------------------------------------------------------------- |
-| `awaiting_deposit`                  | "Waiting for your payment of exactly 2 SOL."                                     |
+| `awaiting_deposit`                  | "Waiting for your payment of 1.5 to 100 SOL."                                    |
 | Wallet signed, phase still `awaiting_deposit` | "Payment sent, waiting for confirmation."                                |
 | Payment already started (reload, second tab) | "You already paid for this transfer. Do not pay again."                   |
-| `processing`                        | "Payment received. Your transfer will be sent once it is matched; this can take a while when activity is low." |
+| `processing`                        | "Payment of 2 SOL received. Your transfer will be sent once it is matched; this can take a while when activity is low." |
 | `processing`, `payoutDeadlineMs` set | "Payment received. Expected by 18:30."                                          |
 | `processing`, waiting for liquidity (`payoutDeadlineMs` null for long) | "Waiting for liquidity. Your deposit is held and can be refunded while the button is shown." |
-| `processing`, `paidLamports > 0`    | "0.8 of 2 SOL sent."                                                             |
+| `processing`, `paidLamports > 0`    | "0.8 SOL sent so far."                                                           |
 | `refundable: true` (button)         | "Cancel and refund"                                                              |
 | `refunding`                         | "Refund in progress to the wallet you paid from."                                |
 
@@ -76,14 +81,16 @@ Shown once, in its own message or panel, with Copy and Download.
 
 | `outcome`  | Text                                                                                                                  |
 | ---------- | --------------------------------------------------------------------------------------------------------------------- |
-| `paid`     | "Done. The recipient received 1.99 SOL. Fees are taken from the amount sent."                  |
+| `paid`     | "Done. You sent 2 SOL; the recipient received 1.99 SOL. Fees are taken from the amount sent."  |
 | `refunded` | "Refunded: 1.99 SOL sent back to the wallet you paid from."                                                          |
-| `expired`  | "This transfer expired: no payment of exactly 2 SOL arrived in time. Nothing was sent to the recipient."              |
+| `expired`  | "This transfer expired: no payment of 1.5 to 100 SOL arrived in time. Nothing was sent to the recipient."              |
 | `failed`   | "Something went wrong with this transfer. Contact support with this ID: `<transferId>`."                             |
 
-- `paid` shows `paidLamports`, never `amountLamports - feeLamports`.
-- `expired`: you may add "A payment of another amount, or a late one, is not credited to this
-  transfer." Never promise that such a payment, or a second payment, will be refunded or recovered:
+- `paid` shows `receivedLamports` (sent) and `paidLamports` (what the recipient got), never
+  `receivedLamports - feeLamports`. Credit from these, never from an amount your app expected.
+- After a payment is credited, show the amount received (`receivedLamports`), not the range.
+- `expired`: you may add "A payment of another amount, a second one or a late one is not credited
+  to this transfer." Never promise that such a payment, or a second payment, will be refunded or recovered:
   the SDK has no way to do it. If you have a support contact, point to it without promising an
   outcome.
 
@@ -91,7 +98,7 @@ Shown once, in its own message or panel, with Copy and Download.
 
 | Case                                       | Text                                                                                |
 | ------------------------------------------ | ----------------------------------------------------------------------------------- |
-| `INVALID_AMOUNT`                           | "Amount must be 1.5 to 100 SOL."                                                   |
+| Your own amount check (wallet payment your app builds) | "Amount must be 1.5 to 100 SOL."                                       |
 | `INVALID_DESTINATION_ADDRESS`              | "This is not a valid Solana address."                                               |
 | `REJECTED_RESOURCE_CAP` (capacity full)    | "Too many transfers are waiting right now. Please try again in a few minutes."     |
 | `ERR_PRESEAL_ADMISSION_BUSY`, `/version` not paused | "The service is busy. Try again in a moment."                              |

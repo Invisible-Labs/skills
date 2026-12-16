@@ -5,8 +5,10 @@ deposits.
 
 ## Rules
 
-1. **One transfer, one payment.** Exactly `amountLamports`, once, as one direct
-   `SystemProgram.transfer` from a regular wallet the payer controls. A payment made by another
+1. **One transfer, one payment, inside the range.** The request carries no amount: the payer sends
+   once, between `transfer.minDepositLamports` and `transfer.maxDepositLamports` (1.5 to 100 SOL,
+   inclusive), as one direct `SystemProgram.transfer` from a regular wallet the payer controls. The
+   first transfer inside the range sets the amount, reported as `receivedLamports`. A payment made by another
    program (smart wallet, multisig, PDA: a CPI) is not detected. Two transfers to the deposit address
    in one transaction are not credited.
 2. **Recheck the window inside the pay handler**, right before opening the wallet:
@@ -17,7 +19,7 @@ deposits.
    "not seen yet": check again later, never "failed".
 4. **The deposit is credited when the phase leaves `awaiting_deposit`.** Until then show "Payment
    sent, waiting for confirmation."
-5. **Create the transfer only when the payer is ready** (a wallet connected, amount confirmed): each
+5. **Create the transfer only when the payer is ready** (a wallet connected, destination confirmed): each
    transfer holds a shared slot up to about 15 minutes.
 6. The SDK never signs or sends the deposit, and you never ask for a private key or seed phrase.
 
@@ -98,10 +100,32 @@ export async function signatureState(signature: string): Promise<SignatureState>
 
 ## Building the wallet payment
 
-- Wallet Standard or a wallet adapter: one `SystemProgram.transfer` of exactly `amountLamports` to
-  `depositAddress`, built with a Mainnet RPC (the wallet simulates it on Mainnet). The
+- Wallet Standard or a wallet adapter: one `SystemProgram.transfer` to `depositAddress` of the
+  amount the user chooses to pay from their wallet, checked inside the range (below), built with a
+  Mainnet RPC (the wallet simulates it on Mainnet). The
   [`web-app/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/web-app) example has
   a Wallet Standard `sendDeposit` to start from; add the signature check above.
+- That amount is never passed to `createTransfer`. Parse it as text, never with floats:
+
+```ts
+import { type Transfer } from "@invisible-labs/sdk/transfer";
+
+const LAMPORTS_PER_SOL = 1_000_000_000n;
+/** "1.5" -> 1500000000, exact. Null for anything else. The SDK exports no parser. */
+export function solToLamports(text: string): number | null {
+  const match = /^(\d+)(?:\.(\d{1,9}))?$/.exec(text.trim());
+  if (!match) return null;
+  return Number(BigInt(match[1]!) * LAMPORTS_PER_SOL + BigInt((match[2] ?? "").padEnd(9, "0")));
+}
+
+/** The wallet payment your app builds: the user's chosen amount, inside the transfer's range. */
+export function paymentLamports(text: string, transfer: Transfer): number | null {
+  const lamports = solToLamports(text);
+  if (lamports === null) return null;
+  return lamports >= transfer.minDepositLamports && lamports <= transfer.maxDepositLamports ? lamports : null;
+}
+```
+
 - `isWalletRejection`: true only when the wallet reports that the user declined before signing (for
   example error code `4001`); any other error may mean the payment was sent, so keep the mark.
 - No memo, no extra instruction to the deposit address, no priority-fee tricks that add accounts.
@@ -110,14 +134,17 @@ export async function signatureState(signature: string): Promise<SignatureState>
 
 ## Solana Pay QR
 
-`solana:<depositAddress>?amount=<exact SOL>`: the amount from lamports with at most 9 decimals, no
-`+`, no exponent. Never add `reference` or `memo`: both put a public marker on the deposit. Hide the
-QR together with the Pay button.
+`solana:<depositAddress>`: the address only. No `amount` parameter: the user picks the amount in
+their wallet, inside the range shown next to the QR. Never add `reference` or `memo`: both put a
+public marker on the deposit. Hide the QR together with the Pay button.
 
-## Wrong amount, late payment
+## Amount outside the range, second or late payment
 
-- Another amount is not credited. The transfer keeps waiting, and an exact payment inside the window
-  is still credited. Never say "send the difference".
+- An amount outside the range raises no error and is not credited. The transfer ends `expired` if
+  no transfer inside the range lands before the deadline. Never say "send the difference" and never
+  ask for a second transfer: a second transfer is not credited either.
+- Funds that are not credited stay on the deposit address; the Beta has no way to return them (the
+  Recovery Code refunds only a credited deposit).
 - A payment landing after the deadline is not credited and cannot be refunded with the SDK.
 - Never promise either back. If you have a support contact, point to it without promising an
   outcome.

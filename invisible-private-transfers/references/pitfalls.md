@@ -116,11 +116,22 @@ text.
 ### The deposit is on chain but never credited (read in code)
 
 - Symptom: no error; the phase stays `awaiting_deposit`.
-- Cause, one of: the amount was not exact; it arrived after the deadline; it was sent through a
+- Cause, one of: the amount was outside the range (1.5 to 100 SOL); it was a second transfer; it
+  arrived after the deadline; it was sent through a
   program (smart wallet, multisig, PDA) instead of a direct system transfer; the wallet was opened
   without rechecking `depositWindowRemainingMs`.
-- Fix: `deposit.md`. Show `transfer.amountLamports` exactly, recheck the window right before
-  opening the wallet, pay from a regular wallet.
+- Fix: `deposit.md`. Show the range from `transfer.minDepositLamports` /
+  `transfer.maxDepositLamports`, ask for one transfer, recheck the window right before opening the
+  wallet, pay from a regular wallet. Not credited funds stay on the deposit address: the Beta cannot
+  return them.
+
+### The app credits an amount the user did not send (read in code)
+
+- Symptom: the account balance differs from what the user deposited.
+- Cause: the app credited an amount it expected or typed in a form; the request carries no amount
+  and the user's transfer sets it.
+- Fix: credit from `receivedLamports` or `paidLamports` of the `paid` result, found by
+  `transferId`.
 
 ## Status, errors, refunds
 
