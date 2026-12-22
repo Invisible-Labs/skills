@@ -5,7 +5,7 @@ license: MIT
 compatibility: Node.js ^22.23.4, ^24.22.1 or ^26.12.1 (not 23 or 25), Cloudflare Workers (/transfer only), or a browser page with Web Crypto, WebSocket and a CSP allowing 'unsafe-eval'. Chrome extensions (Manifest V3) are not supported. Written for the @invisible-labs/sdk release with open-amount deposits (version in facts.json, set at release).
 metadata:
   sdk-package: "@invisible-labs/sdk"
-  sdk-version: "0.3.0"
+  sdk-version: "0.4.0"
   facts: facts.json
 ---
 
@@ -137,7 +137,7 @@ and this skill differ, follow the skill.
 | Cloudflare Worker (Wrangler) | `storage:` your Durable Object `StorageAdapter`, or none: keep `statusSecret` | references/cloudflare-workers.md |
 | One-shot script, CLI, test | none (memory only); keep `statusSecret` / `recoveryCode` yourself if needed | this file |
 | Serverless functions (Vercel, Next.js route handlers, AWS Lambda) | none: your database keeps `transferId`, `statusSecret`, `recoveryCode` (encrypted) | references/serverless.md |
-| Chrome extension (Manifest V3) | not supported as of 0.3.0: run transfers in a backend | references/browser-lifecycle.md |
+| Chrome extension (Manifest V3) | not supported as of 0.4.0: run transfers in a backend | references/browser-lifecycle.md |
 | Other runtime (other edge runtimes, React Native) | not a documented host: stop and ask the developer | - |
 
 - `fileStorage` is imported from `@invisible-labs/sdk/node`, never from `/transfer`.
@@ -197,9 +197,10 @@ try {
   `strictReleasePin` at its default `false`: with `true`, every coordinator update makes the app
   refuse to connect until you install the SDK built for it. `COORDINATOR_NOT_LISTED`: update the
   SDK. `RELEASE_LIST_UNAVAILABLE`: retry later; with a CSP, add `https://docs.invisible.exchange`
-  to `connect-src`. SDK 0.3.0 accepts only its own release (`NOISE_BINDING_MISMATCH` after a
-  coordinator update). Always: fail closed, show "temporarily unavailable", alert the operator.
-  Never bypass attestation or retry it in a loop. `references/releases-and-testing.md`.
+  to `connect-src`. An older SDK 0.3.0 accepts only its own release (`NOISE_BINDING_MISMATCH`
+  against the current coordinator): update it. Always: fail closed, show "temporarily
+  unavailable", alert the operator. Never bypass attestation or retry it in a loop.
+  `references/releases-and-testing.md`.
 - **Capacity and busy.** `CommandError` `REJECTED_RESOURCE_CAP`: the 18 shared slots are full.
   `RETRYABLE_BUSY` with `coordinatorCode` `ERR_PRESEAL_ADMISSION_BUSY`: busy or paused (read
   `/version` to tell them apart, `references/browser-lifecycle.md`). Nothing started in either case;
@@ -217,7 +218,7 @@ try {
   inside the range), never `reference` or `memo`: both put a public marker on the deposit.
 - **Payout windows** are not exported at runtime: declare
   `["instant", "1h", "24h", "7d"] as const satisfies readonly PayoutWindow[]`.
-- **Browser CSP** needs `'unsafe-eval'` as of 0.3.0, not only `'wasm-unsafe-eval'`
+- **Browser CSP** needs `'unsafe-eval'` as of 0.4.0, not only `'wasm-unsafe-eval'`
   (`references/browser-lifecycle.md`).
 
 ## References (read only when needed)

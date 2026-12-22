@@ -1,6 +1,7 @@
 # Browser lifecycle: loading, connection, pause, CSP
 
-Read when the transfer runs in a web page. Values checked against SDK 0.3.0.
+Read when the transfer runs in a web page. Values checked against SDK 0.3.0; the CSP and the
+constants rechecked against 0.4.0.
 
 ## What the SDK does by itself
 
@@ -107,11 +108,11 @@ Hidden tabs throttle timers, and laptops sleep. On `visibilitychange` (visible),
 
 Never in an automatic loop: once per event.
 
-## Content Security Policy (as of SDK 0.3.0)
+## Content Security Policy (as of SDK 0.4.0)
 
 ```text
 script-src 'self' 'unsafe-eval';
-connect-src 'self' wss://tee-azure.invisible.exchange https://tee-azure.invisible.exchange https://sharedweu.weu.attest.azure.net;
+connect-src 'self' wss://tee-azure.invisible.exchange https://tee-azure.invisible.exchange https://sharedweu.weu.attest.azure.net https://docs.invisible.exchange;
 ```
 
 - `'unsafe-eval'` is required: the SDK compiles its message schema validator when the module loads.
@@ -126,12 +127,12 @@ connect-src 'self' wss://tee-azure.invisible.exchange https://tee-azure.invisibl
   update, run L2 and L3 (`releases-and-testing.md`) under this exact CSP and watch the console for
   violations. Do not build the list from URLs found in the bundle: it also contains links and schema
   identifiers that are never fetched.
-- From SDK 0.4.0, also add `https://docs.invisible.exchange` to `connect-src`: the SDK reads the
-  list of compatible coordinators there after a coordinator update. Without it, the app works until
-  that update, then fails with `RELEASE_LIST_UNAVAILABLE` (`releases-and-testing.md`).
+- `https://docs.invisible.exchange` (from SDK 0.4.0): the SDK reads the list of compatible
+  coordinators there after a coordinator update. Without it, the app works until that update,
+  then fails with `RELEASE_LIST_UNAVAILABLE` (`releases-and-testing.md`).
 
 ## Chrome extensions
 
 Manifest V3 extension pages and service workers forbid `'unsafe-eval'`, so `/transfer` is **not
-supported in an extension** as of 0.3.0 (never proven in a real extension). Run transfers in a
+supported in an extension** as of 0.4.0 (never proven in a real extension). Run transfers in a
 backend and let the extension call it.
