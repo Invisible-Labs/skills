@@ -126,6 +126,9 @@ connect-src 'self' wss://tee-azure.invisible.exchange https://tee-azure.invisibl
   update, run L2 and L3 (`releases-and-testing.md`) under this exact CSP and watch the console for
   violations. Do not build the list from URLs found in the bundle: it also contains links and schema
   identifiers that are never fetched.
+- From SDK 0.4.0, also add `https://docs.invisible.exchange` to `connect-src`: the SDK reads the
+  list of compatible coordinators there after a coordinator update. Without it, the app works until
+  that update, then fails with `RELEASE_LIST_UNAVAILABLE` (`releases-and-testing.md`).
 
 ## Chrome extensions
 

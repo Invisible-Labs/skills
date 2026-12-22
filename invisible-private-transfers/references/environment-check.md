@@ -13,7 +13,7 @@ result with `facts.json`. Report each line as ok, `FAIL` (fix it first) or `WARN
 | 5 | Node version | `node -v` | inside the SDK `engines.node` range (same file, or `facts.json` `sdk.engines.node`) | install a Node in the range; pin it (`.nvmrc`, Docker image, CI) |
 | 6 | App `engines` | read `engines.node` in the app's `package.json` | equals the SDK range | `WARN` only: copy the SDK range |
 | 7 | Cloudflare Workers support (note) | in the manifest of line 4, `exports["./transfer"]` | has a `workerd` key: deploy with Wrangler, no WebAssembly workaround (`cloudflare-workers.md`) | informational, never a `FAIL` |
-| 8 | Coordinator releases (note) | `grep -l strictReleasePin node_modules/@invisible-labs/sdk/dist/*.d.ts` | a file listed: signed coordinator releases supported. None: pinned SDK, every coordinator release needs an SDK update (`releases-and-testing.md`) | informational, never a `FAIL` |
+| 8 | Coordinator releases (note) | `grep -l strictReleasePin node_modules/@invisible-labs/sdk/dist/*.d.ts` | a file listed: SDK 0.4.0 or later, accepts coordinator releases on the public compatible list; keep `strictReleasePin` at `false`. None: SDK 0.3.0, every coordinator release needs an SDK update (`releases-and-testing.md`) | informational, never a `FAIL` |
 
 - The network: Invisible runs on Mainnet only and the release named in `facts.json` is a Mainnet
   build. Pass `network: "mainnet"` to `connect`: it validates the network against the installed

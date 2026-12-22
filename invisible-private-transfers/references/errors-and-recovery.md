@@ -54,8 +54,9 @@ export function createErrorText(error: unknown, intakePaused: boolean): string {
 | `createTransfer` | `CommandError` `REJECTED_RESOURCE_CAP` | All shared slots taken; nothing started; back off and retry later |
 | `createTransfer` | `CommandError` `RETRYABLE_BUSY`, `coordinatorCode` `ERR_PRESEAL_ADMISSION_BUSY` | Busy, intake closed, or safety pause, after about 20 s of internal retries; nothing started. Read `/version` to tell a pause apart (`browser-lifecycle.md`) |
 | any | `AttestationError`, `TransportError` | No attested connection: "temporarily unavailable", retry later, never bypass |
-| any | `AttestationError` `NOISE_BINDING_MISMATCH`, `MRTD_MISMATCH`, `RUNTIME_MEASUREMENTS_MISMATCH` | Usually an SDK older than the running coordinator: update the SDK (`releases-and-testing.md`) |
-| any, only on an SDK with signed coordinator releases | `AttestationError` `RELEASE_NOT_APPROVED`, `SDK_OUTDATED` | The running coordinator release is not approved for this SDK, or requires a newer SDK: same sentence, alert the operator, update the SDK. Neither code exists in 0.3.0 (`releases-and-testing.md`) |
+| any | `AttestationError` `NOISE_BINDING_MISMATCH`, `MRTD_MISMATCH`, `RUNTIME_MEASUREMENTS_MISMATCH` | Usually SDK 0.3.0, or `strictReleasePin: true`, older than the running coordinator: update the SDK (`releases-and-testing.md`) |
+| any, from SDK 0.4.0 | `AttestationError` `COORDINATOR_NOT_LISTED` | The coordinator is neither the built-in release nor on the compatible list: same sentence, alert the operator, update the SDK (`releases-and-testing.md`) |
+| any, from SDK 0.4.0 | `AttestationError` `RELEASE_LIST_UNAVAILABLE` | The compatible list could not be read: same sentence, retry later; in a browser, check `connect-src` has `https://docs.invisible.exchange` (`browser-lifecycle.md`) |
 | any | `StorageError` | Storage failed; with `fileStorage`, check the key and the disk |
 | `waitForTransfer` | `AttestationError`, `CommandError`, `TransportError` | The watch stopped, the transfer continues: call it again later |
 | `waitForTransfer` | `StorageError` `STORAGE_KEY_MISSING` | Unknown transfer and no `statusSecret` passed |
