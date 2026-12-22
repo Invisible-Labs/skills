@@ -23,7 +23,7 @@ text.
   `This SDK build targets mainnet. Install @invisible-labs/sdk@devnet to use devnet.`
 - Cause: the npm `devnet` dist-tag is another build, without the `./transfer` and `./node` exports.
   The error message points to it; do not follow it.
-- Fix: the exact version of `facts.json`, `network: "mainnet"`. `check-env.mjs` catches both.
+- Fix: the exact version of `facts.json`, `network: "mainnet"`. The environment check (`environment-check.md`) catches both.
 
 ### A fresh install stops connecting, nothing changed in the code (read in code)
 
@@ -51,8 +51,9 @@ text.
 
 - Symptom: a blocked network or a failed attestation shows only when a user creates a transfer.
 - Cause: `connect` opens no socket.
-- Fix: run `scripts/attested-session.mjs` on the host before shipping. For an early alert, run it
-  (or the L2 snippet of `releases-and-testing.md`) at startup and alert on `AttestationError`.
+- Fix: run the L2 snippet of `releases-and-testing.md` (SDK `createSession`, then `closeSession`)
+  on the host before shipping. For an early alert, run it at startup and alert on
+  `AttestationError`.
 
 ### A script ends but the process stays alive (read in code)
 
@@ -75,7 +76,8 @@ text.
 - Cause: 0.3.0 ships a `workerd` build that Wrangler selects by itself. Without the workaround,
   attestation passed 3 times out of 3 under Wrangler. The workaround depends on SDK internals and
   can break the build with a later SDK.
-- Fix: remove it (`cloudflare-workers.md`). `check-env.mjs` reports the `workerd` condition.
+- Fix: remove it (`cloudflare-workers.md`). The environment check reports the `workerd` condition
+  (`environment-check.md`, line 7).
 
 ## Identity
 
@@ -84,8 +86,8 @@ text.
 - Symptom: none. The transfer works.
 - Cause: `userId` is optional. Without it, same-user exclusion is off for that transfer.
 - Fix: required in the type of your own boundary (`releases-and-testing.md`), checked in review
-  (`identity.md`). `review-checklist.mjs` flags only a file that calls `createTransfer` and never
-  mentions `userId`: it cannot see a wrapped call.
+  (`identity.md`). The review search (`review-checklist.md`) finds only a file that calls
+  `createTransfer` and never mentions `userId`: it cannot see a wrapped call.
 
 ### A fallback value for `userId` (read in code)
 
@@ -116,11 +118,22 @@ text.
 ### The deposit is on chain but never credited (read in code)
 
 - Symptom: no error; the phase stays `awaiting_deposit`.
-- Cause, one of: the amount was not exact; it arrived after the deadline; it was sent through a
+- Cause, one of: the amount was outside the range (1.5 to 100 SOL); it was a second transfer; it
+  arrived after the deadline; it was sent through a
   program (smart wallet, multisig, PDA) instead of a direct system transfer; the wallet was opened
   without rechecking `depositWindowRemainingMs`.
-- Fix: `deposit.md`. Show `transfer.amountLamports` exactly, recheck the window right before
-  opening the wallet, pay from a regular wallet.
+- Fix: `deposit.md`. Show the range from `transfer.minDepositLamports` /
+  `transfer.maxDepositLamports`, ask for one transfer, recheck the window right before opening the
+  wallet, pay from a regular wallet. Not credited funds stay on the deposit address: the Beta cannot
+  return them.
+
+### The app credits an amount the user did not send (read in code)
+
+- Symptom: the account balance differs from what the user deposited.
+- Cause: the app credited an amount it expected or typed in a form; the request carries no amount
+  and the user's transfer sets it.
+- Fix: credit from `receivedLamports` or `paidLamports` of the `paid` result, found by
+  `transferId`.
 
 ## Status, errors, refunds
 

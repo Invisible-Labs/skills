@@ -29,11 +29,13 @@ export const clientPromise = connect({ network: "mainnet", appNamespace: APP_NAM
 
 ## Flow in the UI
 
-1. Validate the amount as text with BigInt (`solToLamports` in `SKILL.md`); show the 1.5 to 100 SOL
-   range from the exported constants.
+1. No amount before the transfer: the form asks the destination and the payout window only.
 2. Connect the wallet first. Create the transfer only after the user confirms.
-3. `createTransfer`, then show: exact amount (lamports to SOL string, no float), `depositAddress`,
-   "send before" = `Date.now() + depositWindowRemainingMs(depositExpiresAtMs)`.
+3. `createTransfer`, then show: `depositAddress`, the range from `minDepositLamports` /
+   `maxDepositLamports` (lamports to SOL string, no float), "send before" =
+   `Date.now() + depositWindowRemainingMs(depositExpiresAtMs)`, the one-transfer rule. A Pay button
+   asks the amount to pay from the wallet then, checked in the range (`paymentLamports` in
+   `deposit.md`).
 4. Show the Recovery Code right away with Copy and Download buttons and one sentence on what it does.
    It is shown once: `listTransfers` never returns it, so it is gone after a reload. Never
    `console.log` it.

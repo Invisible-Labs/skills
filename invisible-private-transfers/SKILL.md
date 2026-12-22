@@ -1,8 +1,8 @@
 ---
 name: invisible-private-transfers
-description: Explains Invisible (private SOL transfers on Solana Mainnet) and integrates it end to end with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, asks what Invisible is, how it works, its privacy model, fees or limits, or adds Invisible to a Telegram bot, Node backend, serverless function (Vercel, Next.js, AWS Lambda), Cloudflare Worker or browser web app; or builds a private withdrawal, a deposit into an app, funding of a fresh wallet, a payment to someone, a transfer above 100 SOL, or a "private" toggle on an existing deposit or withdraw flow (including embedded wallets such as Privy or Turnkey); or asks about the deposit address, exact amount, deposit deadline, userId, Recovery Code, refunds, testing without funds, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
+description: Explains Invisible (private SOL transfers on Solana Mainnet) and integrates it end to end with the Invisible SDK (@invisible-labs/sdk/transfer - connect, createTransfer, waitForTransfer, refundTransfer). Use when a developer wants to send SOL privately or break the on-chain link between sender and recipient, asks what Invisible is, how it works, its privacy model, fees or limits, or adds Invisible to a Telegram bot, Node backend, serverless function (Vercel, Next.js, AWS Lambda), Cloudflare Worker or browser web app; or builds a private withdrawal, a deposit into an app, funding of a fresh wallet, a payment to someone, a transfer above 100 SOL, or a "private" toggle on an existing deposit or withdraw flow (including embedded wallets such as Privy or Turnkey); or asks about the deposit address, the deposit range (1.5 to 100 SOL, the amount set by the user's transfer), deposit deadline, userId, Recovery Code, refunds, testing without funds, or Invisible SDK errors. Not for token swaps, plain SOL transfers with @solana/kit, or providing liquidity as an LP.
 license: MIT
-compatibility: Node.js ^22.23.4, ^24.22.1 or ^26.12.1 (not 23 or 25), Cloudflare Workers (/transfer only), or a browser page with Web Crypto, WebSocket and a CSP allowing 'unsafe-eval'. Chrome extensions (Manifest V3) are not supported. Written for @invisible-labs/sdk 0.3.0 (facts.json).
+compatibility: Node.js ^22.23.4, ^24.22.1 or ^26.12.1 (not 23 or 25), Cloudflare Workers (/transfer only), or a browser page with Web Crypto, WebSocket and a CSP allowing 'unsafe-eval'. Chrome extensions (Manifest V3) are not supported. Written for the @invisible-labs/sdk release with open-amount deposits (version in facts.json, set at release).
 metadata:
   sdk-package: "@invisible-labs/sdk"
   sdk-version: "0.3.0"
@@ -12,15 +12,19 @@ metadata:
 # Invisible private transfers
 
 Invisible sends SOL privately on Solana Mainnet. Your app asks an attested coordinator for a
-one-time deposit address, the sender pays the exact amount from their own wallet, and the
-destination is paid from other liquidity (other users' deposits or liquidity providers), with no
-direct on-chain link to the deposit. On chain there are only ordinary SOL transfers. The SDK never
+one-time deposit address, the sender pays one transfer between 1.5 and 100 SOL from their own
+wallet (that transfer sets the amount), and the destination is paid from other liquidity (other
+users' deposits or liquidity providers), with no direct on-chain link to the deposit. On chain there are only ordinary SOL transfers. The SDK never
 signs or sends the deposit.
 
 **Mainnet only, real SOL.** There is no testnet or sandbox for integrators, and this skill supports
 no Devnet path: ignore the npm `devnet` dist-tag. The public name of the current release is Beta: no
 SLA, 1.5 to 100 SOL per transfer. Product, privacy model, fees, limits and terms (deposit origin,
 payout lock, slot, L0 to L4): `references/product-overview.md`.
+
+**Instructions and docs only.** This skill contains and runs no script. Any code that runs comes
+from the published `@invisible-labs/sdk` or from the developer's own project; checks use standard
+commands (`npm`, `node`, `grep`) typed by you.
 
 ## Rules (always apply, even after context compaction)
 
@@ -31,10 +35,15 @@ payout lock, slot, L0 to L4): `references/product-overview.md`.
    `references/releases-and-testing.md` before installing, upgrading or testing.
 2. **You never sign or send the deposit, and never ask for a private key or seed phrase.** The payer
    uses a wallet they control (not an exchange account: a refund goes back to the sender).
-3. **Exact amount, integer lamports, 1.5 to 100 SOL inclusive** (`MIN_ENTRY_AMOUNT_LAMPORTS`,
-   `MAX_ENTRY_AMOUNT_LAMPORTS`). Amounts are safe-integer `number`s; parse SOL strings with BigInt,
-   never `parseFloat(x) * 1e9`. Show `transfer.amountLamports` exactly. Any other amount, a late
-   payment or a second payment is not credited.
+3. **No amount in the request: one deposit from 1.5 to 100 SOL inclusive, credit what was received.**
+   Never pass `amountLamports` to `createTransfer` (deprecated, ignored). Show the range from
+   `transfer.minDepositLamports` / `transfer.maxDepositLamports`. The first single direct transfer
+   inside the range, before the deadline, sets the amount; another amount, a second transfer or a
+   late one is not credited and the Beta cannot return it. Credit and show `receivedLamports`, never
+   an expected amount. When your app builds the wallet payment itself, that amount is the one the
+   user chooses to pay, never sent to `createTransfer`: integer lamports as safe-integer `number`s,
+   checked against `MIN_ENTRY_AMOUNT_LAMPORTS` / `MAX_ENTRY_AMOUNT_LAMPORTS`, parsed with BigInt,
+   never `parseFloat(x) * 1e9` (`solToLamports` in `references/deposit.md`).
 4. **Deadline: read `depositExpiresAtMs`, never hardcode a duration.** Recheck
    `depositWindowRemainingMs(transfer.depositExpiresAtMs) > 0` right before opening the wallet; it
    already keeps a 5-minute margin. Hide Pay and QR when it returns 0 or once a payment started.
@@ -110,9 +119,10 @@ and this skill differ, follow the skill.
 
 ## Before writing code
 
-- Run `node <skill-dir>/scripts/check-env.mjs` in the project. Offline. It checks the SDK version
-  against `facts.json`, the `/transfer` and `/node` exports, Node against the SDK `engines`, the
-  Mainnet build and the lockfile. Each failure prints the fix.
+- Run the environment check of `references/environment-check.md` in the project. Offline, standard
+  commands (`npm ls`, `node -v`, reading `package.json`). It checks the SDK version against
+  `facts.json`, the `/transfer` and `/node` exports, Node against the SDK `engines` and the
+  lockfile. Each failure has its fix.
 - Ask, if not stated: which host (decision tree), single or multi user, which `userId` source,
   which action (`references/recipes.md`).
 - Follow `references/agent-workflow.md` from here to "done": it lists the commands of each stage
@@ -141,33 +151,25 @@ import { close, connect, createTransfer, depositWindowRemainingMs, waitForTransf
 import { isInvisibleError } from "@invisible-labs/sdk";
 
 const APP_NAMESPACE = "your-app.example"; // never change it
-const LAMPORTS_PER_SOL = 1_000_000_000n;
-/** "1.5" -> 1500000000, exact. Null for anything else. The SDK exports no parser. */
-function solToLamports(text: string): number | null {
-  const match = /^(\d+)(?:\.(\d{1,9}))?$/.exec(text.trim());
-  if (!match) return null;
-  return Number(BigInt(match[1]!) * LAMPORTS_PER_SOL + BigInt((match[2] ?? "").padEnd(9, "0")));
-}
 
 const client = await connect({ network: "mainnet", appNamespace: APP_NAMESPACE });
 try {
-  const amountLamports = solToLamports("2");
-  if (amountLamports === null) throw new Error("Invalid SOL amount");
+  // No amount: the user's transfer sets it.
   const transfer = await createTransfer(client, {
-    amountLamports, // validated by the SDK: 1.5 to 100 SOL
     destination: "<recipient address>",
     payoutWindow: "instant", // "instant" | "1h" | "24h" | "7d"
     userId, // references/identity.md: account id on a server, stored random ID in a browser
   });
   const sendBefore = new Date(Date.now() + depositWindowRemainingMs(transfer.depositExpiresAtMs));
-  // Show: exact transfer.amountLamports, transfer.depositAddress, sendBefore.
+  // Show: transfer.depositAddress, the range transfer.minDepositLamports to
+  // transfer.maxDepositLamports (1.5 to 100 SOL), sendBefore.
   // Show transfer.recoveryCode once to the user. Never log it.
-  // The payer now sends exactly amountLamports to depositAddress from their own wallet
+  // The payer now sends ONE transfer inside the range to depositAddress from their own wallet
   // (references/deposit.md). waitForTransfer follows the transfer meanwhile.
   const result = await waitForTransfer(client, transfer.transferId, {
-    onUpdate: (update) => render(update), // map the phase to text: references/status-and-recovery.md
+    onUpdate: (update) => render(update), // phase to text; update.receivedLamports is 0 until credited
   });
-  renderOutcome(result); // exhaustive switch on result.outcome
+  renderOutcome(result); // exhaustive switch on result.outcome; paid: credit result.receivedLamports
 } catch (error) {
   showUserMessage(errorToText(error)); // wraps createErrorText of references/errors-and-recovery.md
   console.error(isInvisibleError(error) ? error.code : "unexpected error"); // never the message: it can hold the destination
@@ -181,7 +183,8 @@ try {
 - `createTransfer` takes several seconds, tens of seconds when the service is busy (admission
   retries). In a bot or HTTP handler, do not block other users on it. Create it only when the payer
   is ready: each transfer holds a shared slot up to about 15 minutes.
-- Outcome `paid` gives `paidLamports` (what the destination got) and `payouts`. `feeLamports` is the
+- Outcome `paid` gives `receivedLamports` (the credited deposit), `paidLamports` (what the
+  destination got) and `payouts`. `feeLamports` is the
   protocol fee only (`0` for new transfers), not the total difference: never label it "total fees".
 - `waitForTransfer` can reject (3 attestation failures, refused status reads, `close`). The transfer
   continues: call it again later. Network drops are retried by the SDK.
@@ -190,7 +193,7 @@ try {
 
 - **Coordinator releases.** SDK 0.3.0 accepts only the coordinator release it was built for: after
   a coordinator release it fails attestation (`AttestationError`, usually
-  `NOISE_BINDING_MISMATCH`) until you update the SDK. A later SDK (detected by `check-env.mjs`)
+  `NOISE_BINDING_MISMATCH`) until you update the SDK. A later SDK (`strictReleasePin` in its types)
   also accepts newer releases signed by Invisible, with no update and no option to set
   (`RELEASE_NOT_APPROVED`, `SDK_OUTDATED` otherwise). Either way: fail closed, show "temporarily
   unavailable", alert the operator. Never bypass attestation or retry it in a loop.
@@ -208,8 +211,8 @@ try {
   a 400 explicitly in an HTTP API.
 - **No idempotency key:** a retried request (Telegram update redelivery, HTTP retry, double click)
   creates a second transfer. Deduplicate in your app.
-- **Solana Pay QR:** `solana:<depositAddress>?amount=<exact SOL, max 9 decimals>`. Never add
-  `reference` or `memo`: both put a public marker on the deposit.
+- **Solana Pay QR:** `solana:<depositAddress>`, the address only. No `amount` (the user picks it
+  inside the range), never `reference` or `memo`: both put a public marker on the deposit.
 - **Payout windows** are not exported at runtime: declare
   `["instant", "1h", "24h", "7d"] as const satisfies readonly PayoutWindow[]`.
 - **Browser CSP** needs `'unsafe-eval'` as of 0.3.0, not only `'wasm-unsafe-eval'`
@@ -226,7 +229,7 @@ try {
 - `references/identity.md`: same-user exclusion and the batch exclusion ID (what it protects, how
   it works, what happens without it), `userId` by host and by action, browser random ID, server
   secret.
-- `references/deposit.md`: exact single payment, window recheck, double-payment guard, QR.
+- `references/deposit.md`: one payment inside the range, window recheck, double-payment guard, QR.
 - `references/status-and-recovery.md`: phase and outcome screens, refund button, Recovery Code form.
 - `references/errors-and-recovery.md`: error table and mapping, errors that do not exist.
 - `references/browser-lifecycle.md`: loading, reconnect, pause via `/version`, CSP, extensions.
@@ -243,9 +246,12 @@ try {
 - `references/privacy.md`: what is public and what is not, wording, integration choices.
 - `references/user-copy.md`: end-user text for every step, outcome and error.
 - `references/api.md`: every export, option, field and outcome.
-- `scripts/check-env.mjs`: environment check (offline). `scripts/review-checklist.mjs`: heuristic
-  scan for the rules above (a review aid, not a proof). `scripts/attested-session.mjs`: one attested
-  session from this host (L2: network, no transfer, no funds).
-- Public docs: https://docs.invisible.exchange/docs/sdk/private-transfer. Index for agents:
+- `references/environment-check.md`: environment check (offline). `references/review-checklist.md`:
+  what to search for the rules above (a review aid, not a proof). L2, one attested session from
+  this host (network, no transfer, no funds): the SDK snippet of `references/releases-and-testing.md`.
+- Public docs: https://docs.invisible.exchange/docs/sdk/private-transfer,
+  https://docs.invisible.exchange/docs/sdk/quickstart,
+  https://docs.invisible.exchange/docs/sdk/build-with-ai. Index for agents:
   https://docs.invisible.exchange/llms.txt (full text: `/llms-full.txt`). When in doubt, read the
-  current docs and the installed `.d.ts`: this skill is a snapshot of SDK 0.3.0.
+  current docs and the installed `.d.ts`: this skill is a snapshot of the SDK release with
+  open-amount deposits.

@@ -1,5 +1,5 @@
 {
-  "$comment": "Snapshot of the SDK values the skill relies on, read from the published @invisible-labs/sdk package at sdk.version. No generator lives in this repository: update it by hand with each SDK release, together with the skill text. If the installed SDK types disagree, they win.",
+  "$comment": "Snapshot of the SDK values the skill relies on, read from the published @invisible-labs/sdk package at sdk.version. No generator lives in this repository: update it by hand with each SDK release, together with the skill text. If the installed SDK types disagree, they win. The deposit rules (no amount in the request, minDepositLamports / maxDepositLamports, receivedLamports) are checked against the SDK release with open-amount deposits; sdk.version is set to that release when it is published.",
   "sdk": {
     "package": "@invisible-labs/sdk",
     "version": "0.3.0",
@@ -90,8 +90,10 @@
     }
   },
   "rules": {
-    "minAmountLamports": 1500000000,
-    "maxAmountLamports": 100000000000,
+    "minDepositLamports": 1500000000,
+    "maxDepositLamports": 100000000000,
+    "depositAmountSetBy": "first single direct transfer inside the range, before depositExpiresAtMs",
+    "createTransferAmountLamports": "deprecated, ignored",
     "payoutWindows": [
       "instant",
       "1h",

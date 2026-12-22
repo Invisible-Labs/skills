@@ -25,14 +25,15 @@ coordinator. Platform settings named below were not checked on those platforms.
 import { close, connect, createTransfer } from "@invisible-labs/sdk/transfer";
 
 /** `userId` comes from your authenticated session; APP_NAMESPACE and userIdSecret from your config. */
-export async function createHandler(userId: string, amountLamports: number, destination: string) {
+export async function createHandler(userId: string, destination: string) {
   const client = await connect({ network: "mainnet", appNamespace: APP_NAMESPACE, userIdSecret });
   try {
-    const t = await createTransfer(client, { amountLamports, destination, userId });
+    const t = await createTransfer(client, { destination, userId }); // no amount: the user's transfer sets it
     await db.insert({ ownerId: userId, transferId: t.transferId,
       statusSecret: encrypt(t.statusSecret), recoveryCode: encrypt(t.recoveryCode) });
     return { transferId: t.transferId, depositAddress: t.depositAddress,
-      amountLamports: t.amountLamports, depositExpiresAtMs: t.depositExpiresAtMs,
+      minDepositLamports: t.minDepositLamports, maxDepositLamports: t.maxDepositLamports,
+      depositExpiresAtMs: t.depositExpiresAtMs,
       recoveryCode: t.recoveryCode }; // shown once to the user (Rule 6); never log this response
   } finally {
     await close(client);
@@ -72,9 +73,9 @@ export async function statusHandler(userId: string, transferId: string) {
       onUpdate: (update) => { seen.last = update; },
       signal: AbortSignal.timeout(STATUS_WAIT_MS),
     });
-    // Keep the amounts: a deposit-into-app flow credits paidLamports.
+    // Keep the amounts: a deposit-into-app flow credits receivedLamports or paidLamports.
     await db.update(transferId, result.outcome === "paid"
-      ? { outcome: result.outcome, paidLamports: result.paidLamports }
+      ? { outcome: result.outcome, receivedLamports: result.receivedLamports, paidLamports: result.paidLamports }
       : result.outcome === "refunded"
         ? { outcome: result.outcome, refundedLamports: result.refundedLamports }
         : { outcome: result.outcome });

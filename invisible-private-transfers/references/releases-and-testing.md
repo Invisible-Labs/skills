@@ -16,14 +16,14 @@ other npm dist-tag.
   update would stay blocked.
 - Upgrade target: the version the SDK changelog names for the running coordinator. Update this
   skill first (`npx skills add Invisible-Labs/skills`): its `facts.json` then names that version.
-- If `check-env.mjs` warns that the installed version is newer than `facts.json`, the installed `.d.ts` wins; read the
+- If the installed version is newer than `facts.json` (`environment-check.md`, line 3), the installed `.d.ts` wins; read the
   [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog).
 
 ## Coordinator releases
 
 The SDK attests the coordinator before every session and accepts only an approved coordinator
 binary. What "approved" means depends on the installed SDK. Tell the two cases apart with
-`check-env.mjs` (line `coordinator releases`), or search the installed
+line 8 of `environment-check.md`: search the installed
 `node_modules/@invisible-labs/sdk/dist/*.d.ts` for `strictReleasePin`.
 
 | | Pinned SDK (no `strictReleasePin` in the types; this is 0.3.0) | SDK with signed coordinator releases (`strictReleasePin` in the types) |
@@ -43,7 +43,7 @@ version number.
 - Follow the SDK changelog to learn about a release (the version behind npm `latest` moves with
   it; still install by exact version). Keep the upgrade short: bump the exact version, run L0 to
   L2, redeploy.
-- Early alert on 0.3.0: run `attested-session.mjs`, or the L2 snippet below, at startup or on a
+- Early alert on 0.3.0: run the L2 snippet below at startup or on a
   schedule and alert the operator on any `AttestationError`.
 - Browsers: ship the new bundle and do not let clients keep a cached old one.
 
@@ -126,9 +126,9 @@ It makes that one root session strict, not a `/transfer` client created with `co
 
 | Level | What runs | Proves | Does not prove | SOL | Shared cost |
 | --- | --- | --- | --- | --- | --- |
-| L0 Static | Strict typecheck, `check-env.mjs`, `review-checklist.mjs`, built-bundle scan | Right SDK build, types, no known bad pattern | Any behavior | 0 | None |
+| L0 Static | Strict typecheck, `environment-check.md`, `review-checklist.md`, built-bundle scan | Right SDK build, types, no known bad pattern | Any behavior | 0 | None |
 | L1 Offline | Your app against a fake of your own boundary; the real SDK with invalid inputs (refused before any socket) | Your screens, error text, guards and retries in every state | That the real service is reachable | 0 | None |
-| L2 Attested session | `attested-session.mjs`, or root `createSession` then `closeSession`, from your real host with your production CSP | Network path, attestation, SDK and coordinator release match | That a transfer can be created | 0 | None |
+| L2 Attested session | Root `createSession` then `closeSession` (snippet below), from your real host with your production CSP | Network path, attestation, SDK and coordinator release match | That a transfer can be created | 0 | None |
 | L3 Unfunded transfer | One real `createTransfer`, never paid, ends `expired` | Creation, the deposit screen with real values, the transfer WebAssembly under your CSP | Deposit detection, payout, refund | 0 | Holds one shared slot up to about 15 minutes |
 | L4 Funded smoke | One paid transfer on Mainnet, optionally one refund | The whole path, once | Other amounts, load, rare states (use L1) | Real | The developer's explicit OK and funds |
 
@@ -160,8 +160,9 @@ export interface PrivateTransfers {
 
 - The real implementation calls `createTransfer`, `waitForTransfer` and `refundTransfer` on one
   client.
-- The fake scripts sequences: `awaiting_deposit` -> `processing` with a growing `paidLamports` ->
-  `paid`; `refundable: true` -> `refunding` -> `refunded`; `expired`; `failed`; a long `processing`
+- The fake scripts sequences: `awaiting_deposit` (`receivedLamports: 0`) -> `processing` with a
+  credited `receivedLamports` and a growing `paidLamports` -> `paid`; a `Transfer` with
+  `minDepositLamports` / `maxDepositLamports` and no amount; `refundable: true` -> `refunding` -> `refunded`; `expired`; `failed`; a long `processing`
   with `payoutDeadlineMs: null`.
 - Throw real SDK errors from the fake to test your error-to-text mapping:
 
@@ -179,8 +180,9 @@ export const FAKE_ERRORS = {
 
 ## L2: attested session, no slot
 
-On a Node host, one command runs it with the project's installed SDK:
-`node <skill-dir>/scripts/attested-session.mjs`. In a browser, or inside your own code:
+Run it with the project's installed SDK, inside your own code (a temporary file, route or page that
+you remove afterwards), on Node, in a Worker or in a browser. The calls are the published SDK API:
+[quickstart](https://docs.invisible.exchange/docs/sdk/quickstart).
 
 ```ts
 import { attestation, closeSession, createSession } from "@invisible-labs/sdk";
@@ -201,9 +203,9 @@ schema validator loads. It does not load the FROST WebAssembly: only L3 does.
 
 ## L3: unfunded transfer
 
-1. Minimum amount, a destination you control, your real `userId` and `appNamespace`.
-2. Check: it resolves; your screen shows the exact amount, address, send-before time and Recovery
-   Code; Pay and QR hide when `depositWindowRemainingMs` returns 0; no CSP violation in a browser.
+1. No amount, a destination you control, your real `userId` and `appNamespace`.
+2. Check: it resolves; your screen shows the range (1.5 to 100 SOL), address, QR of the address
+   only, send-before time and Recovery Code; Pay and QR hide when `depositWindowRemainingMs` returns 0; no CSP violation in a browser.
 3. Do not pay. `waitForTransfer` ends `expired`.
 
 Each unfunded transfer holds one of the few admission slots shared by every integrator until it
@@ -212,6 +214,8 @@ expires: once, by hand.
 ## L4: funded Mainnet smoke
 
 - The developer's explicit OK and their own funds only. Locks at least 1.5 SOL until the outcome.
+- Send one transfer inside the range (1.5 SOL keeps the cost low). Check that the `paid` result has
+  `receivedLamports` equal to the amount sent and that your screen and accounting show it.
 - Cost of a paid test: deposit minus `paidLamports`. The LP fee is 15 bps of the LP-funded part (at
   most 0.00225 SOL on 1.5 SOL), plus Solana network fees, plus your own deposit transaction fee.
 - Cost of a refund test: deposit minus `refundedLamports`.

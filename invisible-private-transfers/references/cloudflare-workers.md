@@ -21,7 +21,8 @@ npx wrangler deploy
   condition: remove it. If the SDK throws "The SDK's FROST WebAssembly could not be compiled or
   linked in this runtime", the bundler did not use the `workerd` condition: deploy with Wrangler,
   or add `workerd` to your bundler's resolve conditions.
-- `check-env.mjs` reports whether the installed release has the `workerd` condition.
+- The environment check (`environment-check.md`, line 7) shows whether the installed release has
+  the `workerd` condition.
 
 ## Where records live
 

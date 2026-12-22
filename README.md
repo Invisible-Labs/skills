@@ -8,11 +8,16 @@ Agent skills that teach coding assistants to build with
 | [`invisible-private-transfers`](invisible-private-transfers/SKILL.md) | Explains Invisible (private SOL transfers on Solana Mainnet: privacy model, features, fees, limits) and integrates `@invisible-labs/sdk/transfer` end to end in a Node backend, Telegram bot, serverless function, Cloudflare Worker or web app: identity, deposit safety, status, refunds, common actions (withdraw, deposit, fund a fresh wallet, pay), testing without funds, and the safety rules for real funds. |
 
 Skills follow the open [Agent Skills](https://agentskills.io/specification) format: a folder with a
-`SKILL.md`, plus `references/` and `scripts/` read on demand.
+`SKILL.md`, plus `references/` read on demand. Instructions and docs only: the skill contains and
+runs no script; any code that runs comes from the published SDK or your own project.
 
 > **Real funds.** Invisible runs on Solana Mainnet only; the skill pins `@invisible-labs/sdk` to the
 > exact version in `facts.json`. It tells the assistant never to send or fund a transfer without
 > your explicit confirmation, and how to test without funds first.
+>
+> **Open-amount deposits.** Requires the `@invisible-labs/sdk` release with open-amount deposits
+> (the request carries no amount): the user sends one transfer between 1.5 and 100 SOL, and the app
+> credits the amount received.
 
 ## Install
 
@@ -76,7 +81,8 @@ invisible-private-transfers/
                            request a payment, more than 100 SOL, private toggle on an
                            existing deposit or withdraw flow (embedded wallets)
     identity               userId, same-user exclusion and the batch exclusion ID, by host and action
-    deposit                exact single payment, double-payment guard, QR
+    deposit                one payment of 1.5 to 100 SOL (it sets the amount), double-payment
+                           guard, address-only QR
     status-and-recovery    status screens, refund button, Recovery Code form
     errors-and-recovery    error table and mapping
     browser-lifecycle      loading, reconnect, pause, CSP, extensions
@@ -85,10 +91,9 @@ invisible-private-transfers/
     agent-workflow         what to run and report before coding, while coding, before "done";
                            acceptance checklist; report template
     pitfalls               real traps as symptom, cause, fix
+    environment-check      offline environment check with standard commands (npm ls, node -v)
+    review-checklist       what to search in the project for the skill's rules
     api, privacy, user-copy, node-and-telegram, web-and-extension, cloudflare-workers, serverless
-  scripts/check-env.mjs    checks SDK version against facts.json, exports, Node, Mainnet build, lockfile (offline)
-  scripts/review-checklist.mjs  heuristic scan of a project for the skill's rules
-  scripts/attested-session.mjs  one attested session from your host (network, no transfer, no funds)
   facts.json               SDK values the skill relies on, read from the SDK and updated by hand
 ```
 

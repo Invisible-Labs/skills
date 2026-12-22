@@ -6,14 +6,18 @@ capacity: `product-overview.md`.
 
 ## Facts shared by every recipe
 
+- The request carries no amount. The sender pays one transfer between 1.5 and 100 SOL
+  (`minDepositLamports` to `maxDepositLamports`); the first one inside the range sets the amount.
+  Another amount, a second transfer or a late one is not credited.
 - Create the transfer only when the sender is ready to pay: each holds a shared slot until it ends,
   at most about 15 minutes after creation.
 - The sender's wallet is the deposit origin, and refunds go back there. Never deposit from an
   exchange account or through a program (CPI).
 - The destination receives less than the deposit (LP fee on the LP-funded part, network fees); the
   exact net is known only at `paid`. Never quote a net in advance.
-- Credit or display `paidLamports` on `paid` only: not on a transfer seen on chain, not on the first
-  part of an instant payout.
+- Credit or display amounts on `paid` only, from `receivedLamports` (what was deposited) or
+  `paidLamports` (what reached the destination), never from an expected amount: not on a transfer
+  seen on chain, not on the first part of an instant payout.
 - A fresh destination for every transfer: destination reuse is a linking signal.
 - Privacy holds against on-chain observers, not against your app: your app sees both sides.
 
@@ -35,13 +39,14 @@ treasury.
 
 1. Debit the user's balance in your database, then call `createTransfer` on the server with
    `userId` = that user's id (the same id their deposits use) and `destination` = the user's address.
-2. The treasury, a plain keypair, sends one direct transfer of exactly `amountLamports` to
-   `depositAddress` inside the window. The developer wires that signer; an agent never holds the
+2. The treasury, a plain keypair, sends one direct transfer of the debited amount (checked inside
+   1.5 to 100 SOL, never passed to `createTransfer`) to `depositAddress` inside the window. The developer wires that signer; an agent never holds the
    key.
 3. Store `transferId`, encrypted `statusSecret` and `recoveryCode` server-side; follow with
    `waitForTransfer`.
 4. `paid`: done, show `paidLamports`. `refunded`: the SOL went back to the treasury, re-credit the
-   user. `expired`: re-credit only after checking on chain that the treasury sent nothing. `failed`:
+   user. `expired`: re-credit only after checking on chain that the treasury sent nothing (a payment
+   that was not credited stays on the deposit address). `failed`:
    keep the record, investigate.
 
 - Refunds go to the treasury, so only the app can refund; do not show the user a Recovery Code they
@@ -56,10 +61,11 @@ address.
 
 1. Server creates the transfer to an app-owned receiving address mapped to this user and transfer
    (one fresh address per deposit is best), with `userId` = the user's id.
-2. Show the amount, deposit address or QR, send-before time and Recovery Code. The user pays from
-   their own wallet (`deposit.md`).
-3. On `paid`, credit `paidLamports` to the account found by `transferId`, never by amount or by
-   watching the receiving address.
+2. Show the deposit address or QR, the range (1.5 to 100 SOL), send-before time and Recovery Code.
+   The user picks the amount and pays once from their own wallet (`deposit.md`).
+3. On `paid`, credit the amount received to the account found by `transferId`, never by amount or
+   by watching the receiving address: `receivedLamports` (what the user sent) or `paidLamports`
+   (what reached your address, after fees). Pick one, say which on screen.
 
 - Sweeping many receiving addresses into one treasury links those addresses to each other, not to
   the users' wallets.
@@ -93,15 +99,17 @@ still applies, except the fresh destination: on a deposit the destination is fix
 
 ### Private deposit (toggle on the deposit screen)
 
-1. The toggle asks for an amount first (1.5 to 100 SOL). A normal deposit screen shows a permanent
-   address that takes any amount at any time; the private one cannot.
+1. No amount asked first: the user's transfer sets it. A normal deposit screen shows a permanent
+   address that takes any amount at any time; the private one takes one transfer of 1.5 to 100 SOL
+   before a deadline.
 2. Create the transfer with `destination` = the address the deposit screen shows today (the user's
    wallet in the app) and `userId` = the account id.
-3. Replace the wallet address on screen with `depositAddress`, the exact amount, the send-before
+3. Replace the wallet address on screen with `depositAddress`, the range, the send-before
    time and the Recovery Code. Never show both addresses at once: a user who pays the wallet address
    directly gets a normal, linked deposit.
 4. The user pays from their outside wallet (`deposit.md`: your Pay button, a QR code, or a manual
-   send). On `paid`, show the deposit as complete with `paidLamports`, found by `transferId`.
+   send). On `paid`, show the deposit as complete with `receivedLamports` and `paidLamports`, found
+   by `transferId`.
 
 ```ts
 import { createTransfer, depositWindowRemainingMs, waitForTransfer } from "@invisible-labs/sdk/transfer";
@@ -109,30 +117,30 @@ import { createTransfer, depositWindowRemainingMs, waitForTransfer } from "@invi
 declare const appWalletAddress: string; // the user's wallet in your app: what the deposit screen shows today
 
 const privateDeposit = await createTransfer(client, {
-  amountLamports, // typed by the user, validated by the SDK
-  destination: appWalletAddress,
+  destination: appWalletAddress, // no amount: the user's transfer sets it
   userId, // account id, never appWalletAddress
 });
 const sendBefore = new Date(Date.now() + depositWindowRemainingMs(privateDeposit.depositExpiresAtMs));
 show({
   payTo: privateDeposit.depositAddress, // instead of appWalletAddress
-  exactAmount: formatSol(privateDeposit.amountLamports),
+  minSol: formatSol(privateDeposit.minDepositLamports),
+  maxSol: formatSol(privateDeposit.maxDepositLamports),
   sendBefore,
 });
 show(privateDeposit.recoveryCode); // once, own panel, never logged
 const depositResult = await waitForTransfer(client, privateDeposit.transferId, { onUpdate: render });
-renderOutcome(depositResult); // "paid": complete, show paidLamports
+renderOutcome(depositResult); // "paid": complete, show receivedLamports and paidLamports
 ```
 
-- Say it on the screen: exact amount, one payment, before the time shown, from a regular wallet the
-  user controls. Not from an exchange: exchanges often change the amount, can miss the window, and a
+- Say it on the screen: one payment between 1.5 and 100 SOL, before the time shown, from a regular
+  wallet the user controls. Not from an exchange: exchanges often change the amount, can miss the window, and a
   refund would go to the exchange's address. Not from a multisig or smart wallet: a payment made
   through a program is not detected.
-- A wrong amount, a late payment, a second payment or a payment through a program is not credited
-  and cannot be refunded with the SDK: treat it as lost, never promise it back (`deposit.md`).
+- An amount outside the range, a late payment, a second payment or a payment through a program is
+  not credited and cannot be refunded with the SDK: treat it as lost, never promise it back (`deposit.md`).
 - The address is one-time. Tell the user not to save it or reuse it; a later payment to it is not
   credited.
-- Create the transfer when the user confirms the amount, not when the screen opens or the toggle
+- Create the transfer when the user turns to pay (confirms the private deposit), not when the screen opens or the toggle
   flips: each transfer holds a shared slot.
 - The embedded wallet is the same destination on every deposit of that user. Each deposit still has
   no direct link to the outside wallet, but that one address and what it does next are public. Do
@@ -140,12 +148,13 @@ renderOutcome(depositResult); // "paid": complete, show paidLamports
 
 ### Private withdraw (toggle on the withdraw screen)
 
-1. The user gives the amount and the outside address. Create the transfer with `destination` = that
-   address and the same `userId`.
+1. The user gives the amount and the outside address. Parse the amount (`solToLamports` in `deposit.md`),
+   check it against `MIN_ENTRY_AMOUNT_LAMPORTS` / `MAX_ENTRY_AMOUNT_LAMPORTS` and keep it in your app. Create the transfer with
+   `destination` = that address and the same `userId`, without the amount.
 2. Recheck the window, then the user's wallet in the app pays `depositAddress`: one direct
-   `SystemProgram.transfer` of exactly `amountLamports`, signed through the wallet provider, sent
+   `SystemProgram.transfer` of that amount, signed through the wallet provider, sent
    once. Guard against a second send as in `deposit.md`.
-3. Follow with `waitForTransfer`. `paid`: show `paidLamports`. `refunded`: the SOL is back in the
+3. Follow with `waitForTransfer`. `paid`: show `receivedLamports` and `paidLamports`. `refunded`: the SOL is back in the
    user's wallet in the app.
 
 ```ts
@@ -153,18 +162,23 @@ import { createTransfer, depositWindowRemainingMs, waitForTransfer, type Transfe
 
 declare const outsideAddress: string; // typed by the user
 /**
+ * The amount the user chose to pay from their wallet in your app, checked inside 1.5 to 100 SOL.
+ * Your app builds the payment with it; it is never sent to createTransfer.
+ */
+declare const withdrawLamports: number;
+/**
  * Yours: your wallet provider's sign-and-send, not part of the Invisible SDK. One direct
- * SystemProgram.transfer of exactly transfer.amountLamports from the user's wallet in your app to
+ * SystemProgram.transfer of `lamports` from the user's wallet in your app to
  * transfer.depositAddress. Returns the signature.
  */
-declare function sendFromAppWallet(transfer: Transfer): Promise<string>;
+declare function sendFromAppWallet(transfer: Transfer, lamports: number): Promise<string>;
 
-const privateWithdraw = await createTransfer(client, { amountLamports, destination: outsideAddress, userId });
+const privateWithdraw = await createTransfer(client, { destination: outsideAddress, userId });
 show(privateWithdraw.recoveryCode); // the payer is the user's own wallet, so the code is the user's
 if (depositWindowRemainingMs(privateWithdraw.depositExpiresAtMs) === 0) {
   showWindowClosed(); // nothing was sent: create a new transfer
 } else {
-  await sendFromAppWallet(privateWithdraw); // once; then check the signature status (deposit.md)
+  await sendFromAppWallet(privateWithdraw, withdrawLamports); // once; then check the signature status (deposit.md)
   renderOutcome(await waitForTransfer(client, privateWithdraw.transferId, { onUpdate: render }));
 }
 ```
@@ -178,7 +192,7 @@ if (depositWindowRemainingMs(privateWithdraw.depositExpiresAtMs) === 0) {
   it with one funded transfer (L4, with the developer's OK) before shipping.
 - **Sponsored fees are fine.** The deposit origin is the source account of the transfer, not the
   fee payer, so a provider or app fee payer changes nothing, as long as the transfer stays a
-  top-level instruction of exactly `amountLamports`. Other top-level instructions that do not pay
+  top-level instruction inside the range. Other top-level instructions that do not pay
   the deposit address (compute budget, for example) are ignored by the detection. Without
   sponsoring, the wallet needs the amount plus the network fee.
 - Write the provider call from the provider's current docs, never from memory. Pointers, as of
@@ -190,7 +204,7 @@ if (depositWindowRemainingMs(privateWithdraw.depositExpiresAtMs) === 0) {
 - If the provider call fails without a clear user rejection, do not send again: check the
   signature status first (`deposit.md`).
 - Withdraw: disable the toggle, with a short reason, when the amount is outside 1.5 to 100 SOL or
-  the wallet cannot cover amount plus fee. Deposit: block the amount outside the range. Do not split
+  the wallet cannot cover amount plus fee. Deposit: show the range next to the address. Do not split
   silently.
 - `createTransfer` takes several seconds and can throw `REJECTED_RESOURCE_CAP` or `RETRYABLE_BUSY`:
   loading state, then "try again later"; nothing started (`errors-and-recovery.md`).

@@ -48,7 +48,7 @@ Same hash, same rules (`secret` there is `userIdSecret` on `connect`). With `/tr
 ## Without `userId`
 
 - **Nothing fails and nothing warns.** The transfer works; the protection is off for it. A missing
-  `userId` is invisible in tests: check it in review (`review-checklist.mjs` flags it).
+  `userId` is invisible in tests: check it in review (`review-checklist.md` lists the search).
 - A transfer without an ID is excluded from nothing: it can be paid by anything, and its deposit
   can pay anyone, including the same person.
 - Transfers made before you added `userId`, or under another ID, are never covered.

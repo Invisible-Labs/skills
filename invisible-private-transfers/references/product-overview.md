@@ -11,8 +11,8 @@ of date: they still describe "one payout fragment" and older fee numbers (for ex
 
 ## What it is
 
-- **Private SOL transfers on Solana Mainnet.** A sender pays an exact amount to a one-time deposit
-  address; the destination is then paid from other liquidity, with no direct on-chain link to the
+- **Private SOL transfers on Solana Mainnet.** A sender pays one transfer between 1.5 and 100 SOL
+  to a one-time deposit address (that transfer sets the amount); the destination is then paid from other liquidity, with no direct on-chain link to the
   sender's deposit.
 - **Ordinary transactions only.** On chain there are only `SystemProgram.transfer` instructions: no
   Invisible program, no token, no memo, no protocol marker.
@@ -54,7 +54,7 @@ protect. Details and banned words: `privacy.md`. Known traps: `pitfalls.md`.
 | Payout windows `1h`, `24h`, `7d` | One payout at a random, never exposed time inside the window after matching; spreads timing, a named linking signal | `payoutWindow` |
 | Refund | Remaining eligible balance back to the deposit origin, while the transfer is funded and before its payout is locked | `refundTransfer` with the stored record or the Recovery Code |
 | Recovery Code | Lets the user refund even if your app lost its data. Cannot redirect funds | Returned once by `createTransfer` |
-| Status | Phase, refundability, amount paid so far, payout target time, final outcome | `waitForTransfer` with `onUpdate` |
+| Status | Phase, refundability, amount received, amount paid so far, payout target time, final outcome | `waitForTransfer` with `onUpdate` |
 | Same-user exclusion | A user's own deposit never pays that user's payout | `userId` + `appNamespace`, see `identity.md` |
 | More than 100 SOL | Several transfers of 1.5 to 100 SOL, one after another | `recipes.md` |
 | Private toggle | A "Private deposit" or "Private withdraw" switch on an app's existing flow; works with key-based embedded wallets (such as Privy or Turnkey) with no change at the wallet provider | `recipes.md` |
@@ -69,16 +69,18 @@ from this skill.
 
 1. **Create.** Your app calls `createTransfer` when the sender is ready to pay. The coordinator
    admits it (shared capacity), sets up the joint deposit wallet, and returns the deposit address,
-   exact amount, deposit deadline, Recovery Code and status secret. Takes several seconds.
-2. **Deposit.** The sender pays exactly `amountLamports`, once, with one direct transfer from a
-   regular wallet, before `depositExpiresAtMs` (about 15 minutes after creation today; always read
-   the field). Another amount or a late payment is not credited.
+   accepted range, deposit deadline, Recovery Code and status secret. The request carries no amount.
+   Takes several seconds.
+2. **Deposit.** The sender pays once, between `minDepositLamports` and `maxDepositLamports`, with
+   one direct transfer from a regular wallet, before `depositExpiresAtMs` (about 15 minutes after
+   creation today; always read the field). The first transfer inside the range sets the amount
+   (`receivedLamports`). Another amount, a second transfer or a late one is not credited.
 3. **Match.** As soon as compatible liquidity exists, oldest entries first. No SLA: without
    compatible liquidity the transfer waits, with no automatic refund, until liquidity arrives or the
    user refunds.
 4. **Pay out.** `instant`: right after matching, sometimes in 2 or 3 parts. Scheduled windows: one
    payout at a random time inside the window.
-5. **Outcome.** `paid`, `refunded`, `expired` (no exact deposit in time) or `failed` (keep the record
+5. **Outcome.** `paid`, `refunded`, `expired` (no deposit inside the range in time) or `failed` (keep the record
    and contact support).
 
 ## Fees
@@ -88,19 +90,19 @@ from this skill.
   another user's deposit pays no LP fee.
 - **Solana network fees** of the settlement transactions are deducted too.
 - So the destination receives less than the deposit, and the exact net is known only at `paid`.
-  Show and credit `paidLamports`; never quote a net in advance, never call `feeLamports` "total
+  Show `receivedLamports` (deposited) and `paidLamports` (paid out); never quote a net in advance, never call `feeLamports` "total
   fees".
 - A refund returns the remaining eligible balance less network fees, with no protocol fee.
 
-## Limits (as of SDK 0.3.0, checked in `facts.json`)
+## Limits (SDK release with open-amount deposits, checked in `facts.json`)
 
 | Limit | Value |
 | --- | --- |
-| Amount per transfer | 1.5 to 100 SOL inclusive (`MIN_ENTRY_AMOUNT_LAMPORTS`, `MAX_ENTRY_AMOUNT_LAMPORTS`). 100 SOL is the current Beta ceiling |
+| Amount per transfer | Set by the user's transfer, 1.5 to 100 SOL inclusive (`transfer.minDepositLamports`, `transfer.maxDepositLamports`; constants `MIN_ENTRY_AMOUNT_LAMPORTS`, `MAX_ENTRY_AMOUNT_LAMPORTS`). 100 SOL is the current Beta ceiling |
 | Deposit window | About 15 minutes after creation; the SDK keeps a 5-minute safety margin (`depositWindowRemainingMs`) |
 | Shared capacity | At most 18 admission slots at a time, shared by every integrator. Each new transfer holds one until it ends, at most about 15 minutes after creation; a credited deposit does not free it earlier |
 | Destinations | One per transfer |
-| Deposit | One direct `SystemProgram.transfer` of the exact amount. A payment made through another program (CPI: some smart wallets, multisigs, PDAs) is not detected |
+| Deposit | One direct `SystemProgram.transfer` inside the range. Not credited, and not returnable in Beta: an amount outside the range, a second transfer, a late one. A payment made through another program (CPI: some smart wallets, multisigs, PDAs) is not detected |
 | Network | Mainnet only |
 
 ## Honest Beta limits to repeat to users and developers
@@ -117,6 +119,7 @@ from this skill.
 | Term | Meaning |
 | --- | --- |
 | Deposit address | The one-time address of a transfer; the sender pays it |
+| Deposit range | The inclusive amounts a deposit may have (1.5 to 100 SOL); the first transfer inside it sets the amount |
 | Deposit origin | The wallet that paid the credited deposit; the only refund destination |
 | Coordinator | The attested service that admits, matches and pays transfers |
 | TEE | Trusted execution environment: here an Intel TDX confidential VM whose code is measured and attested |
