@@ -16,12 +16,14 @@ detailed references. Product background: `product-overview.md`.
 
 ```sh
 npm install --save-exact @invisible-labs/sdk@0.3.0   # the version in facts.json
-node <skill-dir>/scripts/check-env.mjs
+npm ls @invisible-labs/sdk
+node -v
 ```
 
 - Commit the lockfile, install with `npm ci` in CI and production.
 - Pin Node to the SDK `engines` range (`.nvmrc`, Docker image, CI).
-- `check-env.mjs` must print no `FAIL`; fix or explain every `WARN`. Details: `releases-and-testing.md`.
+- Run the environment check of `environment-check.md`: no `FAIL`; fix or explain every `WARN`.
+  Details: `releases-and-testing.md`.
 
 ## Step 2: prove the connection from the real host (L2, no SOL, no slot)
 

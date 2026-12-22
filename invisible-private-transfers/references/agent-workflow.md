@@ -1,7 +1,8 @@
 # Agent workflow: from first command to "done"
 
 For a coding agent integrating Invisible in a developer's project. Three stages, each with the
-commands to run and what to tell the developer. `<skill-dir>` is this skill's folder. Proof levels
+commands to run and what to tell the developer. This skill ships no script: every command is a
+standard tool or the project's own. Proof levels
 L0 to L4 are defined in `releases-and-testing.md`; known traps in `pitfalls.md`.
 
 Why a workflow: an Invisible integration moves real SOL on Mainnet, cannot be tested on a test
@@ -11,16 +12,19 @@ it was proven, and anything not run is reported as not run.
 
 ## Stage 1: before writing code
 
-1. Install the exact SDK version of `facts.json` and run the environment check (offline, no
-   socket), in every package that imports the SDK (a monorepo with a web app and a server: both).
+1. Install the exact SDK version of `facts.json` and run the environment check of
+   `environment-check.md` (offline, no socket), in every package that imports the SDK (a monorepo
+   with a web app and a server: both).
 
    ```bash
    npm install --save-exact @invisible-labs/sdk@<facts.json sdk.version>
-   node <skill-dir>/scripts/check-env.mjs
+   npm ls @invisible-labs/sdk
+   node -v
    ```
 
-   Fix every `FAIL` first (each line prints its fix); fix or explain every `WARN`. Note the `coordinator releases` line: it says
-   whether a coordinator release will force an SDK update (`releases-and-testing.md`).
+   Fix every `FAIL` first (the table gives the fix); fix or explain every `WARN`. Note line 8,
+   coordinator releases: it says whether a coordinator release will force an SDK update
+   (`releases-and-testing.md`).
 2. Ask the developer what is not stated. Do not guess any of these:
    - host (decision tree in `SKILL.md`), and single or multi user. A web app with a backend
      creates every transfer on the server (`identity.md`, "One app, one derivation");
@@ -59,15 +63,14 @@ After each meaningful change:
 
 ```bash
 npx tsc --noEmit                                   # the project's own strict typecheck
-node <skill-dir>/scripts/review-checklist.mjs      # heuristic scan, exits 1 on FAIL
 ```
 
-`review-checklist.mjs` flags single-line patterns: a secret name in a log call, float lamport math,
-wrong entry points, a Solana Pay `reference` or `memo`, a hardcoded deposit window, `/node` or
-`userIdSecret` in browser files, `createTransfer` without `userId`, a network other than Mainnet,
-an unpinned SDK, `normalizeError` shown to users. It cannot see a secret reaching a log through a
-variable, a possible second payment, ownership checks, CSP, timing or concurrency. A clean run is a
-review aid, never a proof.
+Then go through `review-checklist.md` with your own search: a secret name in a log call, float
+lamport math, wrong entry points, a Solana Pay `reference`, `memo` or `amount`, a hardcoded deposit
+window, `/node` or `userIdSecret` in browser files, `createTransfer` without `userId`, a network
+other than Mainnet, an unpinned SDK, `normalizeError` shown to users. A search cannot see a secret
+reaching a log through a variable, a possible second payment, ownership checks, CSP, timing or
+concurrency. A clean pass is a review aid, never a proof.
 
 ## Stage 3: before saying "done"
 
@@ -75,12 +78,12 @@ Run in this order. Stop and report at the first level you cannot run.
 
 | Level | Command or action | Passes when |
 | --- | --- | --- |
-| L0 | `node <skill-dir>/scripts/check-env.mjs` | 0 `FAIL`; every `WARN` fixed or explained |
+| L0 | Environment check, `environment-check.md` | 0 `FAIL`; every `WARN` fixed or explained |
 | L0 | `npx tsc --noEmit` | exit 0 |
-| L0 | `node <skill-dir>/scripts/review-checklist.mjs` | 0 `FAIL`; every `WARN` read and explained |
+| L0 | Review checklist, `review-checklist.md` | 0 `FAIL`; every `WARN` read and explained |
 | L0 | Browser app: build it with `USER_ID_SECRET` and the storage key set to recognizable canary values, then `grep -rlE "<canary 1>\|<canary 2>\|fileStorage" <build dir>` | no file listed |
 | L1 | The project's test runner (`npm test`) against the fake of your boundary | the checklist below, column L1; the core lines at least |
-| L2 | `node <skill-dir>/scripts/attested-session.mjs` from the real host (server, CI runner, container) | exit code 0 and a line containing `attested=true` |
+| L2 | The L2 snippet of `releases-and-testing.md` (SDK `createSession`, `attestation.current`, `closeSession`), run with the project's installed SDK from the real host (server, CI runner, container) | prints `attested: true`, no `AttestationError` or `TransportError` |
 | L2 | Only if the browser imports the SDK: the L2 snippet in a temporary page or route served with the production CSP headers, removed afterwards | attested, and no CSP violation in the console |
 | L3 | One unfunded transfer, by hand, only with the developer's go | `releases-and-testing.md`, "L3" |
 | L4 | One funded transfer, only with the developer's explicit OK and funds | `releases-and-testing.md`, "L4" |
@@ -118,10 +121,10 @@ can also be checked during L4.
 | 14 | The Recovery Code form works with no local data | Clear storage, submit a code against the fake; a malformed code shows a sentence | L1 |
 | 15 | Network drop, sleep, hidden tab: status resumes, nothing created twice. Second tab: one state, no second Pay | Abort and restart your watcher in a test. Second tab: by hand, by the developer | L1, by hand |
 | 16 | Storage denied or full: clear message, Recovery Code still shown | Make your storage adapter throw `StorageError` | L1 |
-| 17 | The real host reaches an attested session | `attested-session.mjs` on that host | L2 |
+| 17 | The real host reaches an attested session | The L2 snippet on that host | L2 |
 | 18 | An attestation failure blocks Send with a sentence; no bypass, no loop | Throw `FAKE_ERRORS.oldSdk`; read the code path for a retry loop | L1 |
 | 19 | Browser: the page loads the SDK under the production CSP | L2 snippet in the page, console free of CSP violations | L2 |
-| 20 | Solana Pay link is the address only: no `amount`, `reference` or `memo`; no banned privacy word in the UI | `review-checklist.mjs` for the link; `grep -rniE "anonymous\|untraceable" <src dir>` and the wording list of `privacy.md` for the text | L0 |
+| 20 | Solana Pay link is the address only: no `amount`, `reference` or `memo`; no banned privacy word in the UI | `review-checklist.md` for the link; `grep -rniE "anonymous\|untraceable" <src dir>` and the wording list of `privacy.md` for the text | L0 |
 | 21 | Logs of one full run hold no `statusSecret`, no Recovery Code, no deposit address next to a destination | Same spy as line 9: search the captured output for the fake's `statusSecret`, `recoveryCode` and `depositAddress` values | L1 |
 | 22 | One real `createTransfer` resolves, the screen is right, and an unpaid transfer ends `expired` with "Nothing was sent" | L3, by hand | L3 |
 | 23 | Browser: the transfer WebAssembly loads under the production CSP | L3 in the browser, console free of CSP violations | L3 |
@@ -139,7 +142,7 @@ Done
 - <what was built, by screen or route>
 
 Proven
-- L0: check-env <n> ok / 0 FAIL / <n> WARN (<each explained>); tsc exit 0; review-checklist 0 FAIL, <n> WARN (<each explained>)
+- L0: environment <n> ok / 0 FAIL / <n> WARN (<each explained>); tsc exit 0; review 0 FAIL, <n> WARN (<each explained>)
 - L1: acceptance lines, one status each: 1 pass, 2 pass, ... (<test command>)
 - L2: attested session from <host> in <ms> ms; browser under production CSP: <pass / not run>
 

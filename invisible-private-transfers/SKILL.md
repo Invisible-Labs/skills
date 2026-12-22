@@ -22,6 +22,10 @@ no Devnet path: ignore the npm `devnet` dist-tag. The public name of the current
 SLA, 1.5 to 100 SOL per transfer. Product, privacy model, fees, limits and terms (deposit origin,
 payout lock, slot, L0 to L4): `references/product-overview.md`.
 
+**Instructions and docs only.** This skill contains and runs no script. Any code that runs comes
+from the published `@invisible-labs/sdk` or from the developer's own project; checks use standard
+commands (`npm`, `node`, `grep`) typed by you.
+
 ## Rules (always apply, even after context compaction)
 
 1. **Exact SDK version, Mainnet, explicit OK for funds.** Install `@invisible-labs/sdk` at the exact
@@ -115,9 +119,10 @@ and this skill differ, follow the skill.
 
 ## Before writing code
 
-- Run `node <skill-dir>/scripts/check-env.mjs` in the project. Offline. It checks the SDK version
-  against `facts.json`, the `/transfer` and `/node` exports, Node against the SDK `engines`, the
-  Mainnet build and the lockfile. Each failure prints the fix.
+- Run the environment check of `references/environment-check.md` in the project. Offline, standard
+  commands (`npm ls`, `node -v`, reading `package.json`). It checks the SDK version against
+  `facts.json`, the `/transfer` and `/node` exports, Node against the SDK `engines` and the
+  lockfile. Each failure has its fix.
 - Ask, if not stated: which host (decision tree), single or multi user, which `userId` source,
   which action (`references/recipes.md`).
 - Follow `references/agent-workflow.md` from here to "done": it lists the commands of each stage
@@ -188,7 +193,7 @@ try {
 
 - **Coordinator releases.** SDK 0.3.0 accepts only the coordinator release it was built for: after
   a coordinator release it fails attestation (`AttestationError`, usually
-  `NOISE_BINDING_MISMATCH`) until you update the SDK. A later SDK (detected by `check-env.mjs`)
+  `NOISE_BINDING_MISMATCH`) until you update the SDK. A later SDK (`strictReleasePin` in its types)
   also accepts newer releases signed by Invisible, with no update and no option to set
   (`RELEASE_NOT_APPROVED`, `SDK_OUTDATED` otherwise). Either way: fail closed, show "temporarily
   unavailable", alert the operator. Never bypass attestation or retry it in a loop.
@@ -241,10 +246,12 @@ try {
 - `references/privacy.md`: what is public and what is not, wording, integration choices.
 - `references/user-copy.md`: end-user text for every step, outcome and error.
 - `references/api.md`: every export, option, field and outcome.
-- `scripts/check-env.mjs`: environment check (offline). `scripts/review-checklist.mjs`: heuristic
-  scan for the rules above (a review aid, not a proof). `scripts/attested-session.mjs`: one attested
-  session from this host (L2: network, no transfer, no funds).
-- Public docs: https://docs.invisible.exchange/docs/sdk/private-transfer. Index for agents:
+- `references/environment-check.md`: environment check (offline). `references/review-checklist.md`:
+  what to search for the rules above (a review aid, not a proof). L2, one attested session from
+  this host (network, no transfer, no funds): the SDK snippet of `references/releases-and-testing.md`.
+- Public docs: https://docs.invisible.exchange/docs/sdk/private-transfer,
+  https://docs.invisible.exchange/docs/sdk/quickstart,
+  https://docs.invisible.exchange/docs/sdk/build-with-ai. Index for agents:
   https://docs.invisible.exchange/llms.txt (full text: `/llms-full.txt`). When in doubt, read the
   current docs and the installed `.d.ts`: this skill is a snapshot of the SDK release with
   open-amount deposits.
