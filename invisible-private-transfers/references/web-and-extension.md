@@ -52,6 +52,6 @@ Lazy-load the transfer screen if first paint matters.
 
 ## Chrome extension
 
-Not supported as of SDK 0.3.0. The SDK needs `'unsafe-eval'` (`browser-lifecycle.md`), which
+Not supported as of SDK 0.4.0. The SDK needs `'unsafe-eval'` (`browser-lifecycle.md`), which
 Manifest V3 extension pages and service workers forbid. Run transfers in a backend and let the
 extension call it; never ship a key or `userIdSecret` in the extension.

@@ -91,7 +91,7 @@ Every app that creates transfers offers both:
 | Error | Meaning | Text |
 | --- | --- | --- |
 | `PolicyValidationError` `INVALID_WITHDRAWAL_PLAN` from `refundTransfer` | Malformed Recovery Code, or not the one stored for this transfer. Nothing was sent | "This Recovery Code is not valid. Check it and try again." |
-| `CommandError` `REJECTED_STATE` with `coordinatorCode` | The coordinator refused now: not funded, payout locked, finished, unknown code, or a temporary failure (all refusals arrive as `ERR_INTERNAL` as of 0.3.0) | "This transfer cannot be refunded now." If `refundable` is still `true`, allow one later retry |
+| `CommandError` `REJECTED_STATE` with `coordinatorCode` | The coordinator refused now: not funded, payout locked, finished, unknown code, or a temporary failure (all refusals arrive as `ERR_INTERNAL` as of SDK and coordinator 0.4.0) | "This transfer cannot be refunded now." If `refundable` is still `true`, allow one later retry |
 | `CommandError` `REJECTED_STATE` without `coordinatorCode` | The client already has the outcome | Show the outcome |
 | `StorageError` `STORAGE_KEY_MISSING` | Unknown `transferId` and no code | Ask for the Recovery Code |
 | `CommandError` `RETRYABLE_BUSY` with `ERR_PRESEAL_ADMISSION_BUSY` | Busy or paused; nothing was refunded | Busy or paused sentence (`browser-lifecycle.md`); retry later |

@@ -13,7 +13,7 @@ text.
   as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is
   not an allowed source of script`. Your own error handler sees nothing.
 - Cause: the SDK compiles its message validators at module load with `new Function`. An SDK
-  message mentions only `'wasm-unsafe-eval'`, which is not enough in 0.3.0.
+  message mentions only `'wasm-unsafe-eval'`, which is not enough (observed with 0.3.0 and 0.4.0).
 - Fix: `script-src 'self' 'unsafe-eval'` and the `connect-src` list of `browser-lifecycle.md`.
   Prove it with L2 in the page under the production CSP.
 
@@ -73,9 +73,9 @@ text.
 
 - Symptom: a Worker copied from an older integration patches `WebAssembly.instantiate` or extracts
   the SDK's WebAssembly with a script.
-- Cause: 0.3.0 ships a `workerd` build that Wrangler selects by itself. Without the workaround,
-  attestation passed 3 times out of 3 under Wrangler. The workaround depends on SDK internals and
-  can break the build with a later SDK.
+- Cause: 0.3.0 and 0.4.0 ship a `workerd` build that Wrangler selects by itself. Without the
+  workaround, attestation passed 3 times out of 3 under Wrangler with 0.3.0. The workaround
+  depends on SDK internals and can break the build with a later SDK.
 - Fix: remove it (`cloudflare-workers.md`). The environment check reports the `workerd` condition
   (`environment-check.md`, line 7).
 

@@ -15,7 +15,7 @@ detailed references. Product background: `product-overview.md`.
 ## Step 1: install and check (L0, no network)
 
 ```sh
-npm install --save-exact @invisible-labs/sdk@0.3.0   # the version in facts.json
+npm install --save-exact @invisible-labs/sdk@0.4.0   # the version in facts.json
 npm ls @invisible-labs/sdk
 node -v
 ```
@@ -199,7 +199,7 @@ routes. Details: `node-and-telegram.md` (HTTP status mapping, Telegram), `status
   QR): the [`web-app/`](https://github.com/Invisible-Labs/invisible-examples/tree/main/web-app)
   example, plus the checks of `deposit.md`.
 - Loading, reconnect, pause, CSP: `browser-lifecycle.md`. Page structure: `web-and-extension.md`.
-- Chrome extensions (Manifest V3) are not supported as of 0.3.0: run transfers in a backend.
+- Chrome extensions (Manifest V3) are not supported as of 0.4.0: run transfers in a backend.
 
 ### Telegram bot
 
@@ -235,11 +235,10 @@ Levels, fake interface, costs: `releases-and-testing.md`. Commands, checklist an
 
 ## Step 7: keep it running
 
-- SDK 0.3.0 accepts one coordinator release: after each coordinator release, bump the exact
-  version, rerun L0 to L2, redeploy. Follow the
-  [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog). From SDK 0.4.0, listed
-  coordinator releases keep working with no update as long as `strictReleasePin` stays `false`
-  (`releases-and-testing.md`). Until updated, `AttestationError` means "temporarily unavailable".
+- From SDK 0.4.0, listed coordinator releases keep working with no SDK update as long as
+  `strictReleasePin` stays `false` (`releases-and-testing.md`). Still follow the
+  [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog): to update, bump the exact
+  version, rerun L0 to L2, redeploy. Until updated, `AttestationError` means "temporarily unavailable".
 - Alert on repeated `AttestationError`, `StorageError` and transfers stuck in `failed`.
 - Keep `appNamespace`, the `userId` source and `userIdSecret` unchanged forever.
 - Delete terminal records you no longer need with `removeTransfer` (never a `failed` one).

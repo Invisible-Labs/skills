@@ -8,7 +8,7 @@ Complete example: [`telegram-bot/cloudflare-worker/`](https://github.com/Invisib
 ## Install and deploy
 
 ```sh
-npm install --save-exact @invisible-labs/sdk@0.3.0   # the version in facts.json; commit the lockfile
+npm install --save-exact @invisible-labs/sdk@0.4.0   # the version in facts.json; commit the lockfile
 npx wrangler deploy
 ```
 
