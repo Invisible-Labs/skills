@@ -187,8 +187,10 @@ text.
 ### `AttestationError` on every connection, suddenly (read in code)
 
 - Symptom: `NOISE_BINDING_MISMATCH` (sometimes `MRTD_MISMATCH`, `RUNTIME_MEASUREMENTS_MISMATCH`),
-  or `RELEASE_NOT_APPROVED` or `SDK_OUTDATED` on an SDK with signed coordinator releases.
-- Cause: usually a coordinator release that the installed SDK does not accept. The same codes also
-  cover a real verification failure: never assume it is harmless.
-- Fix: fail closed, alert the operator, update the SDK (`releases-and-testing.md`). Browsers: make
-  sure clients do not keep a cached old bundle.
+  or, from SDK 0.4.0, `COORDINATOR_NOT_LISTED` or `RELEASE_LIST_UNAVAILABLE`.
+- Cause: usually a coordinator release that the installed SDK does not accept (SDK 0.3.0, or
+  `strictReleasePin: true`), or, in a browser, a CSP without `https://docs.invisible.exchange` in
+  `connect-src`. The same codes also cover a real verification failure: never assume it is
+  harmless.
+- Fix: fail closed, alert the operator, update the SDK, keep `strictReleasePin` at `false`, fix the
+  CSP (`releases-and-testing.md`). Browsers: make sure clients do not keep a cached old bundle.

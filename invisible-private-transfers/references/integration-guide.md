@@ -237,8 +237,8 @@ Levels, fake interface, costs: `releases-and-testing.md`. Commands, checklist an
 
 - SDK 0.3.0 accepts one coordinator release: after each coordinator release, bump the exact
   version, rerun L0 to L2, redeploy. Follow the
-  [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog). An SDK with signed
-  coordinator releases needs this only for announced breaking changes
+  [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog). From SDK 0.4.0, listed
+  coordinator releases keep working with no update as long as `strictReleasePin` stays `false`
   (`releases-and-testing.md`). Until updated, `AttestationError` means "temporarily unavailable".
 - Alert on repeated `AttestationError`, `StorageError` and transfers stuck in `failed`.
 - Keep `appNamespace`, the `userId` source and `userIdSecret` unchanged forever.

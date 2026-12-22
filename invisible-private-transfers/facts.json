@@ -112,18 +112,25 @@
     "maxPendingAdmissions": 18,
     "maxTransfersPerSocket": 64
   },
-  "signedCoordinatorReleases": {
-    "$comment": "Capability of a later SDK release, absent from sdk.version above. minSdkVersion stays null until an SDK with signed coordinator releases and its signing keys is published on npm: fill it then, add RELEASE_NOT_APPROVED and SDK_OUTDATED to errorCodes.AttestationError, and recheck references/releases-and-testing.md against the published .d.ts. Until then the skill detects the capability by the option name in the installed types.",
-    "minSdkVersion": null,
+  "compatibleCoordinatorList": {
+    "$comment": "From minSdkVersion, the SDK accepts the coordinator release compiled into it or one on the public list at listUrl (same network, MRTD and runtime profile), always after the full attestation. strictReleasePin: true (default false) accepts only the compiled release; the skill recommends keeping the default. inSdkVersion is false while sdk.version above is older than minSdkVersion. Detect the capability by detectOption in the installed types.",
+    "minSdkVersion": "0.4.0",
     "inSdkVersion": false,
     "detectOption": "strictReleasePin",
+    "optionDefault": false,
     "sessionOptions": [
-      "strictReleasePin",
-      "onReleaseTicketAccepted"
+      "strictReleasePin"
     ],
+    "connectOptions": [
+      "strictReleasePin"
+    ],
+    "listUrl": "https://docs.invisible.exchange/sdk-manifests/compatible-coordinators.v0.json",
+    "cspConnectSrc": "https://docs.invisible.exchange",
+    "listTimeoutMs": 5000,
+    "acceptedCacheMs": 600000,
     "errorCodes": [
-      "RELEASE_NOT_APPROVED",
-      "SDK_OUTDATED"
+      "COORDINATOR_NOT_LISTED",
+      "RELEASE_LIST_UNAVAILABLE"
     ]
   },
   "errorCodes": {

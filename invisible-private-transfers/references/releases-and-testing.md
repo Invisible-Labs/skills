@@ -22,87 +22,76 @@ other npm dist-tag.
 ## Coordinator releases
 
 The SDK attests the coordinator before every session and accepts only an approved coordinator
-binary. What "approved" means depends on the installed SDK. Tell the two cases apart with
-line 8 of `environment-check.md`: search the installed
-`node_modules/@invisible-labs/sdk/dist/*.d.ts` for `strictReleasePin`.
+binary. What "approved" means depends on the installed SDK. Tell the cases apart with line 8 of
+`environment-check.md`: search the installed `node_modules/@invisible-labs/sdk/dist/*.d.ts` for
+`strictReleasePin` (present from 0.4.0, `facts.json` `compatibleCoordinatorList.minSdkVersion`).
 
-| | Pinned SDK (no `strictReleasePin` in the types; this is 0.3.0) | SDK with signed coordinator releases (`strictReleasePin` in the types) |
-| --- | --- | --- |
-| Accepted coordinator | Only the one release built into this SDK version | The built-in release, or a newer one that proves a release ticket signed by Invisible |
-| After a coordinator release | The app stops connecting until you update the SDK | Keeps working with no update |
-| When you must update | Every coordinator release | Only an announced breaking change (`SDK_OUTDATED`), or to get SDK fixes |
-| Error for an unapproved coordinator | `AttestationError` `NOISE_BINDING_MISMATCH` (sometimes `MRTD_MISMATCH`, `RUNTIME_MEASUREMENTS_MISMATCH`) | `AttestationError` `RELEASE_NOT_APPROVED` |
+| | SDK 0.3.0 (no `strictReleasePin` in the types) | SDK 0.4.0 and later, default (`strictReleasePin: false`) | SDK 0.4.0 and later, strict (`strictReleasePin: true`) |
+| --- | --- | --- | --- |
+| Accepted coordinator | Only the release built into this SDK | The built-in release, or one on the [public list](https://docs.invisible.exchange/docs/sdk/compatibility#compatible-coordinators) for the same network, MRTD and runtime profile | Only the release built into this SDK |
+| After a coordinator update | The app refuses to connect until you update the SDK | Keeps working once Invisible lists the release | The app refuses to connect until you update the SDK |
+| Error for a coordinator it does not accept | `AttestationError` `NOISE_BINDING_MISMATCH` (sometimes `MRTD_MISMATCH`, `RUNTIME_MEASUREMENTS_MISMATCH`) | `AttestationError` `COORDINATOR_NOT_LISTED`; `RELEASE_LIST_UNAVAILABLE` if the list cannot be read | `AttestationError` `NOISE_BINDING_MISMATCH` |
+| Extra request | None | One HTTPS `GET` to `https://docs.invisible.exchange`, only when the coordinator is not the built-in release | None |
 
-The version that introduces signed coordinator releases is not recorded in this skill yet
-(`facts.json` `signedCoordinatorReleases.minSdkVersion` is `null`): trust the installed types, not a
-version number.
+### Default: keep `strictReleasePin` at `false`
 
-### Pinned SDK (0.3.0)
+Recommend the default to every integration. With `strictReleasePin: true`, every coordinator update
+makes the app refuse to connect until you install the SDK release built for it. Choose strict only
+if the developer wants to review each coordinator release before the app accepts it and accepts
+that downtime; ask before setting it.
 
-- When a new coordinator is deployed, apps on an older SDK stop connecting until they update.
+- **How the default works.** The full attestation runs first, unchanged (hardware quote,
+  measurements, session binding). Only then, if the binary is not the built-in one, the SDK reads
+  the list at `https://docs.invisible.exchange/sdk-manifests/compatible-coordinators.v0.json`
+  (address built into the SDK) and requires the binary there for the same network, MRTD and runtime
+  profile. The list never replaces or relaxes attestation, and it is not a signed manifest: it is as
+  trustworthy as the docs site. Details:
+  [Compatible coordinators](https://docs.invisible.exchange/docs/sdk/compatibility#compatible-coordinators).
+- **Both APIs take the option.** `strictReleasePin` exists on root `createSession` and on `/transfer`
+  `connect`; on `connect` it applies to every socket the client opens, reconnections included.
+- **`COORDINATOR_NOT_LISTED`**: the coordinator is neither the built-in release nor on the list.
+  Fail closed: "temporarily unavailable", alert the operator, update `@invisible-labs/sdk` to the
+  version the [SDK changelog](https://docs.invisible.exchange/docs/sdk/changelog) names.
+- **`RELEASE_LIST_UNAVAILABLE`**: the list could not be read in 5 seconds, or its content is not
+  valid. Fail closed, retry later (not in a loop). In a browser with a Content Security Policy, add
+  `https://docs.invisible.exchange` to `connect-src` (`browser-lifecycle.md`): without it, the app
+  works until the first coordinator update, then fails with this code.
+- **Never fall back.** The SDK refuses an unlisted coordinator when the list cannot be read; do not
+  work around it (no proxy rewriting the list, no switch to another coordinator URL).
+- An accepted release is remembered in memory for 10 minutes, so reconnections do not repeat the
+  request.
+
+### SDK 0.3.0
+
+- When a new coordinator is deployed, apps on 0.3.0 stop connecting until they update. Update to
+  0.4.0 or later to get the compatible list.
 - Follow the SDK changelog to learn about a release (the version behind npm `latest` moves with
   it; still install by exact version). Keep the upgrade short: bump the exact version, run L0 to
   L2, redeploy.
-- Early alert on 0.3.0: run the L2 snippet below at startup or on a
-  schedule and alert the operator on any `AttestationError`.
 - Browsers: ship the new bundle and do not let clients keep a cached old one.
 
-### SDK with signed coordinator releases
-
-Only when `strictReleasePin` exists in the installed types. Nothing below exists in 0.3.0.
-
-- **Default: no update for a coordinator release.** The full attestation runs first, unchanged
-  (hardware quote, measurements, session binding). Only then, if the binary is not the built-in
-  one, the SDK checks the coordinator's release ticket: a signature by Invisible, verified against
-  public keys built into the SDK, naming that exact binary and its measurements, not expired, not
-  withdrawn, not older than the SDK's floor. The ticket never replaces attestation.
-- **`/transfer` `connect` follows this default and has no option for it.** `strictReleasePin` and
-  `onReleaseTicketAccepted` are options of the root `createSession` only: never pass either to
-  `connect` unless the installed `transfer.d.ts` lists it in `ConnectOptions`.
-- **`RELEASE_NOT_APPROVED`**: the running coordinator is neither the built-in release nor signed for
-  this SDK (no ticket, bad or expired ticket, withdrawn release, or a runtime without WebCrypto
-  Ed25519). Fail closed: "temporarily unavailable", alert the operator, check for an SDK update.
-  Never retry in a loop, never bypass.
-- **`SDK_OUTDATED`**: the release is approved but requires a newer SDK for this feature
-  (`minSdk.transfers` at session start, `minSdk.lp` when an LP client is created). The only fix is
-  to update the SDK. For this code only, `error.message` may go to the operator alert: it names
-  the required version and holds no user data. This is the announced breaking change: it is
-  preceded by dated deprecations (below).
-- **Deprecations.** A ticket lists `deprecations`: `{ surface, below, cutoff, message? }` means SDK
-  versions below `below` stop working for `surface` from the UTC date `cutoff`. The SDK reports
-  only those that apply to the installed version, through `onReleaseTicketAccepted`. Run the release
-  check below at startup or daily and alert the operator: this is your warning before
-  `SDK_OUTDATED`.
-- **Strict mode: `strictReleasePin: true`** accepts only the built-in release, as a pinned SDK
-  does. Choose it only if you review each coordinator release yourself before your app accepts it;
-  the cost is an SDK update at every coordinator release, with downtime in between. In strict mode
-  the error for a newer coordinator stays `NOISE_BINDING_MISMATCH`. Since `connect` has no strict
-  option, a strict integration uses the root session API, not `/transfer`: stop and ask the
-  developer before going that way.
-
-Release check for a `/transfer` app (root session, no slot, no funds; the same session as L2).
-**Does not compile on 0.3.0:** only for an SDK with signed coordinator releases.
+Release check for a `/transfer` app (root session, no slot, no funds; the same session as L2). Call
+it at startup or on a schedule. The code names exist from 0.4.0; on 0.3.0 alert on any
+`AttestationError`.
 
 ```ts
-import { closeSession, createSession, isInvisibleError, type AcceptedReleaseTicket } from "@invisible-labs/sdk";
+import { closeSession, createSession, isInvisibleError } from "@invisible-labs/sdk";
 import { INVISIBLE_COORDINATOR_URL } from "@invisible-labs/sdk/presets";
 
-const RELEASE_BLOCKING_CODES = new Set(["RELEASE_NOT_APPROVED", "SDK_OUTDATED"]);
+const UPDATE_SDK_CODE = "COORDINATOR_NOT_LISTED";
+const LIST_UNREADABLE_CODE = "RELEASE_LIST_UNAVAILABLE";
 
-/** Requires an SDK with signed coordinator releases. Call at startup or once a day. */
 export async function checkCoordinatorRelease(alertOperator: (text: string) => void): Promise<void> {
-  const onReleaseTicketAccepted = (ticket: AcceptedReleaseTicket): void => {
-    // Called only when the coordinator is newer than the release built into this SDK.
-    for (const item of ticket.deprecations) {
-      alertOperator(`Update @invisible-labs/sdk to ${item.below} or later before ${item.cutoff} (${item.surface})`);
-    }
-  };
   try {
-    const session = await createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL, onReleaseTicketAccepted });
+    const session = await createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL });
     closeSession(session);
   } catch (error) {
-    if (isInvisibleError(error) && RELEASE_BLOCKING_CODES.has(error.code)) {
-      alertOperator(`Invisible is unavailable for this SDK version: ${error.code}`);
+    if (isInvisibleError(error) && error.code === UPDATE_SDK_CODE) {
+      alertOperator("Invisible runs a coordinator this SDK does not accept: update @invisible-labs/sdk");
+      return;
+    }
+    if (isInvisibleError(error) && error.code === LIST_UNREADABLE_CODE) {
+      alertOperator("Invisible compatible coordinator list unreadable: retry later, check connect-src");
       return;
     }
     throw error;
@@ -110,13 +99,10 @@ export async function checkCoordinatorRelease(alertOperator: (text: string) => v
 }
 ```
 
-Strict variant: `createSession({ coordinatorUrl: INVISIBLE_COORDINATOR_URL, strictReleasePin: true })`.
-It makes that one root session strict, not a `/transfer` client created with `connect`.
+### All cases
 
-### Both cases
-
-- Exact version and lockfile still apply: the installed SDK decides which releases and which
-  signing keys your app trusts.
+- Exact version and lockfile still apply: the installed SDK decides which built-in release and which
+  list address your app trusts.
 - At runtime, map every `AttestationError` to one "temporarily unavailable" state and alert
   yourself. Never bypass attestation, never retry it in a loop.
 - Transfers already created continue on the coordinator while you update. A Recovery Code refund

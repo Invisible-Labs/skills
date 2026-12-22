@@ -86,7 +86,7 @@ invisible-private-transfers/
     status-and-recovery    status screens, refund button, Recovery Code form
     errors-and-recovery    error table and mapping
     browser-lifecycle      loading, reconnect, pause, CSP, extensions
-    releases-and-testing   exact pin, coordinator releases (pinned or signed), proof levels L0-L4,
+    releases-and-testing   exact pin, coordinator releases (compatible list), proof levels L0-L4,
                            funded smoke
     agent-workflow         what to run and report before coding, while coding, before "done";
                            acceptance checklist; report template

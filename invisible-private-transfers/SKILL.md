@@ -191,13 +191,15 @@ try {
 
 ## Gotchas
 
-- **Coordinator releases.** SDK 0.3.0 accepts only the coordinator release it was built for: after
-  a coordinator release it fails attestation (`AttestationError`, usually
-  `NOISE_BINDING_MISMATCH`) until you update the SDK. A later SDK (`strictReleasePin` in its types)
-  also accepts newer releases signed by Invisible, with no update and no option to set
-  (`RELEASE_NOT_APPROVED`, `SDK_OUTDATED` otherwise). Either way: fail closed, show "temporarily
-  unavailable", alert the operator. Never bypass attestation or retry it in a loop.
-  `references/releases-and-testing.md`.
+- **Coordinator releases.** From SDK 0.4.0 (`strictReleasePin` in its types), the SDK accepts
+  the coordinator release built into it or one on Invisible's public list of compatible
+  coordinators, always after the full attestation: a coordinator update needs no SDK update. Keep
+  `strictReleasePin` at its default `false`: with `true`, every coordinator update makes the app
+  refuse to connect until you install the SDK built for it. `COORDINATOR_NOT_LISTED`: update the
+  SDK. `RELEASE_LIST_UNAVAILABLE`: retry later; with a CSP, add `https://docs.invisible.exchange`
+  to `connect-src`. SDK 0.3.0 accepts only its own release (`NOISE_BINDING_MISMATCH` after a
+  coordinator update). Always: fail closed, show "temporarily unavailable", alert the operator.
+  Never bypass attestation or retry it in a loop. `references/releases-and-testing.md`.
 - **Capacity and busy.** `CommandError` `REJECTED_RESOURCE_CAP`: the 18 shared slots are full.
   `RETRYABLE_BUSY` with `coordinatorCode` `ERR_PRESEAL_ADMISSION_BUSY`: busy or paused (read
   `/version` to tell them apart, `references/browser-lifecycle.md`). Nothing started in either case;
@@ -237,8 +239,8 @@ try {
 - `references/node-and-telegram.md`: Express or HTTP backend, grammY bot, fileStorage, ownership.
 - `references/cloudflare-workers.md`: Wrangler, Durable Object storage, long-running work.
 - `references/serverless.md`: Vercel, Next.js route handlers, AWS Lambda.
-- `references/releases-and-testing.md`: exact pin, coordinator releases (pinned SDK, signed
-  releases, `strictReleasePin`), proof levels L0 to L4, fake at your boundary, funded smoke.
+- `references/releases-and-testing.md`: exact pin, coordinator releases (compatible list,
+  `strictReleasePin`), proof levels L0 to L4, fake at your boundary, funded smoke.
 - `references/agent-workflow.md`: what to run and report before coding, while coding and before
   saying "done"; acceptance checklist with the proof for each line; report template.
 - `references/pitfalls.md`: real traps as symptom, cause, fix (CSP `EvalError`, double payment,
